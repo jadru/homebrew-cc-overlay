@@ -4,10 +4,14 @@ import Observation
 @Observable
 @MainActor
 final class CodexProviderService: BaseProviderService, ProviderServiceProtocol {
+    private let codexHome: String
+    private let includeProjectUsage: Bool
     private var oauthService: CodexOAuthService?
     private var oauthSnapshot: CodexOAuthService.UsageSnapshot?
     private let appServerService = CodexAppServerService()
     private var codexBinaryPath: String?
+    private var accountID: String?
+    private var lifetimeTokenCount: Int?
     private var transcriptTokenCount: Int?
     @ObservationIgnored private var transcriptFileStates: [String: CodexTranscriptTokenScanner.FileState] = [:]
     @ObservationIgnored private var transcriptScanTask: Task<Void, Never>?
@@ -17,24 +21,34 @@ final class CodexProviderService: BaseProviderService, ProviderServiceProtocol {
     private var hasSkippedProjectUsageFiles = false
     private var hasProjectUsageSchemaIssue = false
 
-    init() {
+    init(codexHome: String = AppConstants.codexConfigPath, includeProjectUsage: Bool = true) {
+        self.codexHome = codexHome
+        self.includeProjectUsage = includeProjectUsage
         super.init(provider: .codex)
     }
 
     // MARK: - Detection
 
-    /// Codex rate limits are available only through the Codex CLI's ChatGPT login.
+    /// Local token usage can be displayed independently of the account connection.
     func detect() async -> Bool {
-        let codexHome = AppConstants.codexConfigPath
         let detection = CodexDetector.detect(codexHome: codexHome)
-        setDetected(detection.binaryPath != nil)
+        setDetected(detection.isAvailable)
         codexBinaryPath = detection.binaryPath
 
-        guard let auth = detection.chatgptAuth else {
+        let auth = detection.chatgptAuth
+        if accountID != auth?.accountId {
+            accountID = auth?.accountId
+            oauthSnapshot = nil
+            oauthService = nil
+            lifetimeTokenCount = nil
+            transcriptScanTask?.cancel()
+            transcriptScanTask = nil
+        }
+        guard let auth else {
             setAuthenticated(false)
             oauthService = nil
             oauthSnapshot = nil
-            return false
+            return isDetected
         }
 
         setAuthenticated(true)
@@ -54,15 +68,14 @@ final class CodexProviderService: BaseProviderService, ProviderServiceProtocol {
 
     func fetchUsage() async {
         // Codex owns token refresh. This process only re-reads and uses its current auth file.
-        let isAuthenticated = await detect()
-        let codexHome = AppConstants.codexConfigPath
+        _ = await detect()
         // Rollouts are local-only and remain useful for project cards even when
         // a user has signed out of the rate-limit endpoint.
         refreshTranscriptTokenCount(codexHome: codexHome)
-        refreshProjectUsage(codexHome: codexHome)
+        if includeProjectUsage { refreshProjectUsage(codexHome: codexHome) }
 
         guard isAuthenticated, let oauthService else {
-            setError("Codex CLI authentication is unavailable. Run 'codex --login'.")
+            setError("Connect a Codex account to see its rate limits and credits.")
             return
         }
 
@@ -98,8 +111,10 @@ final class CodexProviderService: BaseProviderService, ProviderServiceProtocol {
     // MARK: - Usage Data
 
     override var usageData: ProviderUsageData {
+        let tokenCount = lifetimeTokenCount ?? transcriptTokenCount
+        let tokenCountLabel = lifetimeTokenCount == nil ? "Recent session tokens" : "Lifetime tokens"
         guard isAuthenticated, let snapshot = oauthSnapshot, snapshot.primaryWindow != nil else {
-            if let transcriptTokenCount, transcriptTokenCount > 0 {
+            if let tokenCount {
                 return ProviderUsageData(
                     provider: .codex,
                     isAvailable: true,
@@ -107,7 +122,8 @@ final class CodexProviderService: BaseProviderService, ProviderServiceProtocol {
                     usedPercentage: 0,
                     remainingPercentage: 100,
                     primaryWindowLabel: "Tokens",
-                    tokenCount: transcriptTokenCount,
+                    tokenCount: tokenCount,
+                    tokenCountLabel: tokenCountLabel,
                     lastActivityAt: lastActivityAt,
                     error: error,
                     lastRefresh: lastRefresh,
@@ -252,7 +268,8 @@ final class CodexProviderService: BaseProviderService, ProviderServiceProtocol {
             resetsAt: resetsAt,
             rateLimitBuckets: buckets,
             planName: planName,
-            tokenCount: transcriptTokenCount,
+            tokenCount: tokenCount,
+            tokenCountLabel: tokenCountLabel,
             creditsInfo: creditsDisplay,
             detailedRateWindows: detailedWindows,
             lastActivityAt: lastActivityAt,
@@ -287,7 +304,24 @@ final class CodexProviderService: BaseProviderService, ProviderServiceProtocol {
     private func refreshTranscriptTokenCount(codexHome: String) {
         guard transcriptScanTask == nil else { return }
         let previousStates = transcriptFileStates
+        let binaryPath = codexBinaryPath
+        let accountID = self.accountID
+        let isAuthenticated = self.isAuthenticated
         transcriptScanTask = Task { [weak self] in
+            guard let self else { return }
+            if isAuthenticated, let binaryPath,
+               let tokens = await self.appServerService.fetchLifetimeTokens(
+                   binaryPath: binaryPath,
+                   codexHome: codexHome,
+                   accountID: accountID
+               ) {
+                guard !Task.isCancelled else { return }
+                self.transcriptScanTask = nil
+                self.lifetimeTokenCount = tokens
+                if self.oauthSnapshot == nil { self.markLocalRefreshed() }
+                return
+            }
+            guard !Task.isCancelled else { return }
             let result = await Task.detached(priority: .utility) {
                 try? CodexTranscriptTokenScanner.scan(
                     codexHome: codexHome,
@@ -295,11 +329,14 @@ final class CodexProviderService: BaseProviderService, ProviderServiceProtocol {
                 )
             }.value
 
-            guard let self, !Task.isCancelled else { return }
+            guard !Task.isCancelled else { return }
             self.transcriptScanTask = nil
             guard let result else { return }
             self.transcriptFileStates = result.fileStates
             self.transcriptTokenCount = result.hasTokenData ? result.cumulativeTokens : nil
+            if result.hasTokenData, self.oauthSnapshot == nil {
+                self.markLocalRefreshed()
+            }
         }
     }
 

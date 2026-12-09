@@ -77,16 +77,16 @@ struct SystemOverlayView: View {
             .systemMonitorSurface(cornerRadius: 10, tint: overallTint.opacity(0.08))
             .contextMenu {
                 Button(action: presentDashboard) {
-                    Label(OverlayContextMenuAction.showDashboard.title, systemImage: "rectangle.3.group")
+                    Label(AppLocalization.text(OverlayContextMenuAction.showDashboard.title), systemImage: "rectangle.3.group")
                 }
 
-                Menu("Layout") {
+                Menu(AppLocalization.text("Layout")) {
                     ForEach(OverlayPresentation.allCases) { presentation in
                         Button {
                             selectOverlayPresentation(presentation)
                         } label: {
                             Label(
-                                presentation.label,
+                                AppLocalization.text(presentation.label),
                                 systemImage: settings.overlayPresentation == presentation
                                     ? "checkmark"
                                     : "rectangle"
@@ -98,13 +98,13 @@ struct SystemOverlayView: View {
                 Divider()
 
                 Button(action: onHideOverlay) {
-                    Label(OverlayContextMenuAction.hideOverlay.title, systemImage: "eye.slash")
+                    Label(AppLocalization.text(OverlayContextMenuAction.hideOverlay.title), systemImage: "eye.slash")
                 }
 
                 Divider()
 
                 Button(role: .destructive, action: onQuitApplication) {
-                    Label(OverlayContextMenuAction.quitApplication.title, systemImage: "power")
+                    Label(AppLocalization.text(OverlayContextMenuAction.quitApplication.title), systemImage: "power")
                 }
             }
     }
@@ -129,11 +129,11 @@ struct SystemOverlayView: View {
                 tint: cpuTint)
             Divider().frame(height: 20)
             compactMetric(
-                .ram, title: "RAM",
+                .ram, title: AppLocalization.text("RAM"),
                 value: sample?.memory.usagePercentage.map(NumberFormatting.formatPercentage) ?? "—",
                 tint: memoryTint)
             Divider().frame(height: 20)
-            compactMetric(.network, title: "NET", value: compactNetwork, tint: .blue)
+            compactMetric(.network, title: AppLocalization.text("NET"), value: compactNetwork, tint: .blue)
             Divider().frame(height: 20)
             compactMetric(.ssd, title: "SSD", value: storageValue, tint: .indigo)
             Divider().frame(height: 20)
@@ -149,9 +149,9 @@ struct SystemOverlayView: View {
         VStack(spacing: 0) {
             rowMetric(.cpu, title: "CPU", value: sample?.cpuUsagePercentage.map(NumberFormatting.formatPercentage) ?? "—", tint: cpuTint)
             Divider()
-            rowMetric(.ram, title: "RAM", value: sample?.memory.usagePercentage.map(NumberFormatting.formatPercentage) ?? "—", tint: memoryTint)
+            rowMetric(.ram, title: AppLocalization.text("RAM"), value: sample?.memory.usagePercentage.map(NumberFormatting.formatPercentage) ?? "—", tint: memoryTint)
             Divider()
-            rowMetric(.network, title: "Network", value: compactNetwork, tint: .blue)
+            rowMetric(.network, title: AppLocalization.text("Network"), value: compactNetwork, tint: .blue)
             Divider()
             rowMetric(.ssd, title: "SSD", value: storageValue, tint: .indigo)
             Divider()
@@ -168,12 +168,12 @@ struct SystemOverlayView: View {
                 compactMetric(.cpu, title: "CPU", value: sample?.cpuUsagePercentage.map(NumberFormatting.formatPercentage) ?? "—", tint: cpuTint)
                     .frame(maxWidth: .infinity, minHeight: 26, alignment: .leading)
                 Divider().frame(height: 24)
-                compactMetric(.ram, title: "RAM", value: sample?.memory.usagePercentage.map(NumberFormatting.formatPercentage) ?? "—", tint: memoryTint)
+                compactMetric(.ram, title: AppLocalization.text("RAM"), value: sample?.memory.usagePercentage.map(NumberFormatting.formatPercentage) ?? "—", tint: memoryTint)
                     .frame(maxWidth: .infinity, minHeight: 26, alignment: .leading)
             }
             Divider()
             HStack(spacing: 0) {
-                compactMetric(.network, title: "NET", value: compactNetwork, tint: .blue)
+                compactMetric(.network, title: AppLocalization.text("NET"), value: compactNetwork, tint: .blue)
                     .frame(maxWidth: .infinity, minHeight: 26, alignment: .leading)
                 Divider().frame(height: 24)
                 compactMetric(.ssd, title: "SSD", value: storageValue, tint: .indigo)
@@ -203,8 +203,8 @@ struct SystemOverlayView: View {
                 .contentShape(Rectangle())
         }
         .buttonStyle(SystemOverlayMetricButtonStyle(interactionState: interactionState))
-        .accessibilityLabel("Show system dashboard")
-        .help("Show system dashboard")
+        .accessibilityLabel(AppLocalization.text("Show system dashboard"))
+        .help(AppLocalization.text("Show system dashboard"))
     }
 
     private var compactAIUsage: some View {
@@ -230,8 +230,9 @@ struct SystemOverlayView: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(SystemOverlayMetricButtonStyle(interactionState: interactionState))
-        .accessibilityLabel("Show AI usage details")
+        .accessibilityLabel(AppLocalization.text("Show AI usage details"))
         .accessibilityValue(compactAIAccessibilityValue)
+        .help(compactAIAccessibilityValue)
         .popover(isPresented: detailBinding(for: .ai), arrowEdge: .bottom) {
             metricDetailPopover(.ai)
         }
@@ -246,6 +247,8 @@ struct SystemOverlayView: View {
                 .font(.system(size: 11, weight: .semibold, design: .rounded))
                 .foregroundStyle(tint)
                 .monospacedDigit()
+                .lineLimit(1)
+                .fixedSize(horizontal: true, vertical: false)
         }
         .frame(minWidth: 30, alignment: .leading)
     }
@@ -290,7 +293,7 @@ struct SystemOverlayView: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(SystemOverlayMetricButtonStyle(interactionState: interactionState))
-        .accessibilityLabel("Show \(detail.title) details")
+        .accessibilityLabel(AppLocalization.text("Show %@ details", AppLocalization.text(detail.title)))
         .accessibilityValue(value)
         .popover(isPresented: detailBinding(for: detail), arrowEdge: .bottom) {
             metricDetailPopover(detail)
@@ -323,7 +326,7 @@ struct SystemOverlayView: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(SystemOverlayMetricButtonStyle(interactionState: interactionState))
-        .accessibilityLabel("Show \(detail.title) details")
+        .accessibilityLabel(AppLocalization.text("Show %@ details", AppLocalization.text(detail.title)))
         .accessibilityValue(value)
         .popover(isPresented: detailBinding(for: detail), arrowEdge: .trailing) {
             metricDetailPopover(detail)
@@ -358,8 +361,9 @@ struct SystemOverlayView: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(SystemOverlayMetricButtonStyle(interactionState: interactionState))
-        .accessibilityLabel("Show AI usage details")
+        .accessibilityLabel(AppLocalization.text("Show AI usage details"))
         .accessibilityValue(compactAIAccessibilityValue)
+        .help(compactAIAccessibilityValue)
         .popover(isPresented: detailBinding(for: .ai), arrowEdge: .trailing) {
             metricDetailPopover(.ai)
         }
@@ -370,21 +374,21 @@ struct SystemOverlayView: View {
             guard !interactionState.consumeSuppressedPrimaryAction() else { return }
             presentDashboard()
         } label: {
-            Label("Dashboard", systemImage: "rectangle.3.group")
+            Label(AppLocalization.text("Dashboard"), systemImage: "rectangle.3.group")
                 .font(.system(size: 10, weight: .semibold))
                 .foregroundStyle(.secondary)
                 .frame(maxWidth: .infinity, minHeight: 22, alignment: .leading)
                 .contentShape(Rectangle())
         }
         .buttonStyle(SystemOverlayMetricButtonStyle(interactionState: interactionState))
-        .accessibilityLabel("Show system dashboard")
+        .accessibilityLabel(AppLocalization.text("Show system dashboard"))
     }
 
     private func detailBinding(for detail: SystemMetricDetail) -> Binding<Bool> {
         Binding(
             get: { selectedDetail == detail },
             set: { isPresented in
-                if !isPresented {
+                if !isPresented, selectedDetail == detail {
                     selectedDetail = nil
                     interactionState.setDetailPopoverPresented(false)
                 }
@@ -395,7 +399,7 @@ struct SystemOverlayView: View {
     @ViewBuilder
     private func metricDetailPopover(_ detail: SystemMetricDetail) -> some View {
         VStack(alignment: .leading, spacing: 10) {
-            Label(detail.title, systemImage: detail.systemImage)
+            Label(AppLocalization.text(detail.title), systemImage: detail.systemImage)
                 .font(.system(size: 13, weight: .semibold))
 
             switch detail {
@@ -418,11 +422,11 @@ struct SystemOverlayView: View {
     private var cpuDetail: some View {
         VStack(alignment: .leading, spacing: 9) {
             DetailRow(
-                label: "Overall load",
+                label: AppLocalization.text("Overall load"),
                 value: sample?.cpuUsagePercentage.map(NumberFormatting.formatPercentage) ?? "—",
                 tint: cpuTint)
             MetricTrendChart(
-                title: "CPU, last 60 minutes",
+                title: AppLocalization.text("CPU, last 60 minutes"),
                 values: systemMetrics.recentSamples.compactMap(\.cpuUsagePercentage),
                 tint: cpuTint
             )
@@ -432,14 +436,17 @@ struct SystemOverlayView: View {
     private var ramDetail: some View {
         VStack(alignment: .leading, spacing: 9) {
             DetailRow(
-                label: "Used",
+                label: AppLocalization.text("Used"),
                 value: sample?.memory.usagePercentage.map(NumberFormatting.formatPercentage) ?? "—",
                 tint: memoryTint)
-            DetailRow(label: "Pressure", value: sample?.memory.pressure.label ?? "—", tint: memoryTint)
             DetailRow(
-                label: "Swap", value: sample?.memory.swapUsedBytes.map(NumberFormatting.formatBytes) ?? "—")
+                label: AppLocalization.text("Memory pressure"),
+                value: sample.map { AppLocalization.text($0.memory.pressure.label) } ?? "—",
+                tint: memoryTint)
+            DetailRow(
+                label: AppLocalization.text("Swap"), value: sample?.memory.swapUsedBytes.map(NumberFormatting.formatBytes) ?? "—")
             MetricTrendChart(
-                title: "RAM, last 60 minutes",
+                title: AppLocalization.text("RAM, last 60 minutes"),
                 values: systemMetrics.recentSamples.compactMap { $0.memory.usagePercentage },
                 tint: memoryTint
             )
@@ -449,12 +456,12 @@ struct SystemOverlayView: View {
     private var networkDetail: some View {
         VStack(alignment: .leading, spacing: 9) {
             DetailRow(
-                label: "Download",
+                label: AppLocalization.text("Download"),
                 value: NumberFormatting.formatRate(sample?.network.receivedBytesPerSecond), tint: .blue)
             DetailRow(
-                label: "Upload", value: NumberFormatting.formatRate(sample?.network.sentBytesPerSecond),
+                label: AppLocalization.text("Upload"), value: NumberFormatting.formatRate(sample?.network.sentBytesPerSecond),
                 tint: .blue)
-            Text("Rates are measured from active network interfaces every two seconds.")
+            Text(AppLocalization.text("Rates are measured from active network interfaces every two seconds."))
                 .font(.system(size: 9))
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
@@ -463,11 +470,11 @@ struct SystemOverlayView: View {
 
     private var ssdDetail: some View {
         VStack(alignment: .leading, spacing: 9) {
-            DetailRow(label: "Free space", value: storageValue, tint: .indigo)
+            DetailRow(label: AppLocalization.text("Free space"), value: storageValue, tint: .indigo)
             DetailRow(
-                label: "Total capacity",
+                label: AppLocalization.text("Total capacity"),
                 value: sample?.storage.totalBytes.map(NumberFormatting.formatBytes) ?? "—")
-            Text("Free space on this Mac’s root volume.")
+            Text(AppLocalization.text("Free space on this Mac’s root volume."))
                 .font(.system(size: 9))
                 .foregroundStyle(.secondary)
 
@@ -512,7 +519,7 @@ struct SystemOverlayView: View {
             Divider()
             HStack(spacing: 6) {
                 ProgressView().controlSize(.mini)
-                Text("Reading Docker storage…")
+                Text(AppLocalization.text("Reading Docker storage…"))
                     .font(.system(size: 9))
                     .foregroundStyle(.secondary)
             }
@@ -523,7 +530,7 @@ struct SystemOverlayView: View {
         Group {
             Divider()
             VStack(alignment: .leading, spacing: 7) {
-                Label("Docker storage", systemImage: "shippingbox.fill")
+                Label(AppLocalization.text("Docker storage"), systemImage: "shippingbox.fill")
                     .font(.system(size: 10, weight: .semibold))
 
                 ForEach(snapshot.categories) { category in
@@ -535,7 +542,7 @@ struct SystemOverlayView: View {
                 }
 
                 if snapshot.volumeCount > 0 {
-                    Text("Largest volumes · \(snapshot.volumeCount) total")
+                    Text(AppLocalization.text("Largest volumes · %@ total", snapshot.volumeCount.formatted()))
                         .font(.system(size: 9, weight: .medium))
                         .foregroundStyle(.secondary)
 
@@ -555,46 +562,8 @@ struct SystemOverlayView: View {
         }
     }
 
-    @ViewBuilder
     private var agentUsage: some View {
-        if availableAIProviders.isEmpty {
-            Text("No provider detected")
-                .font(.system(size: 10))
-                .foregroundStyle(.secondary)
-        } else {
-            ForEach(availableAIProviders, id: \.self) { provider in
-                let data = multiService.usageData(for: provider)
-                VStack(alignment: .leading, spacing: 5) {
-                    HStack(spacing: 7) {
-                        ProviderIconView(provider: provider, size: 13)
-                        Text(provider.rawValue).font(.system(size: 10, weight: .medium))
-                        Spacer()
-                        Text("\(NumberFormatting.formatPercentage(data.remainingPercentage)) left")
-                            .font(.system(size: 10, weight: .semibold, design: .rounded))
-                            .foregroundStyle(Color.usageTint(for: data.remainingPercentage))
-                    }
-                    ProgressView(value: min(max(data.remainingPercentage / 100, 0), 1))
-                        .tint(Color.usageTint(for: data.remainingPercentage))
-                    if let reset = data.resetsAt {
-                        Text(resetLabel(for: reset))
-                            .font(.system(size: 8))
-                            .foregroundStyle(.secondary)
-                    }
-                }
-            }
-
-            AIUsageTrendChart(series: aiUsageHistory)
-        }
-    }
-
-    private var availableAIProviders: [CLIProvider] {
-        multiService.activeProviders.filter { multiService.usageData(for: $0).isAvailable }
-    }
-
-    private var aiUsageHistory: [AIUsageHistorySeries] {
-        availableAIProviders.map {
-            AIUsageHistorySeries(provider: $0, points: multiService.usageHistory(for: $0))
-        }
+        AIUsageDetailsView(service: multiService)
     }
 
     private var compactNetwork: String {
@@ -632,9 +601,16 @@ struct SystemOverlayView: View {
     }
 
     private var compactAIAccessibilityValue: String {
-        guard !compactAIProviders.isEmpty else { return "Unavailable" }
+        guard !compactAIProviders.isEmpty else { return AppLocalization.text("Unavailable") }
         return compactAIProviders
-            .map { "\($0.provider.rawValue) \($0.value.accessibilityText)" }
+            .map { usage in
+                switch usage.value {
+                case let .remainingPercentage(value):
+                    AppLocalization.text("%@ %@ percent remaining", usage.provider.rawValue, value.formatted())
+                case let .tokenCount(count):
+                    "\(usage.provider.rawValue) \(AppLocalization.text("%@ tokens", count.formatted()))"
+                }
+            }
             .joined(separator: ", ")
     }
 
@@ -660,12 +636,6 @@ struct SystemOverlayView: View {
         return values.joined(separator: ", ")
     }
 
-    private func resetLabel(for date: Date) -> String {
-        let formatter = DateFormatter()
-        formatter.locale = Locale(identifier: "en_US_POSIX")
-        formatter.dateFormat = "MMM d"
-        return "resets \(formatter.string(from: date))"
-    }
 }
 
 private struct SystemOverlayMetricButtonStyle: ButtonStyle {
@@ -696,7 +666,7 @@ private struct SystemOverlayLifecycleContainer<Content: View>: View {
             .fixedSize()
             .onGeometryChange(for: CGSize.self, of: { $0.size }) { onSizeChange?($0) }
             .accessibilityElement(children: .contain)
-            .accessibilityLabel("System capacity overlay")
+            .accessibilityLabel(AppLocalization.text("System capacity overlay"))
             .accessibilityValue(accessibilityValue)
     }
 }
@@ -736,7 +706,7 @@ private struct MetricTrendChart: View {
                         trendPath(width: geometry.size.width, height: geometry.size.height)
                             .stroke(tint, style: StrokeStyle(lineWidth: 1.4, lineCap: .round, lineJoin: .round))
                     } else {
-                        Text("Collecting history…")
+                        Text(AppLocalization.text("Collecting history…"))
                             .font(.system(size: 8))
                             .foregroundStyle(.secondary)
                     }

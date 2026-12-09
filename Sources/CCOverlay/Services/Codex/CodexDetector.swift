@@ -11,14 +11,24 @@ enum CodexDetector {
     struct Detection: Sendable {
         let binaryPath: String?
         let chatgptAuth: ChatGPTAuth?
+        let hasLocalSessions: Bool
 
-        var isAvailable: Bool { binaryPath != nil && chatgptAuth != nil }
+        var isAvailable: Bool { binaryPath != nil || chatgptAuth != nil || hasLocalSessions }
     }
 
     static func detect(codexHome: String = AppConstants.codexConfigPath) -> Detection {
         let binaryPath = findBinary()
         let chatgptAuth = readChatGPTAuth(codexHome: codexHome)
-        let detection = Detection(binaryPath: binaryPath, chatgptAuth: chatgptAuth)
+        let hasLocalSessions = ["sessions", "archived_sessions"].contains {
+            var isDirectory: ObjCBool = false
+            return FileManager.default.fileExists(atPath: "\(codexHome)/\($0)", isDirectory: &isDirectory)
+                && isDirectory.boolValue
+        }
+        let detection = Detection(
+            binaryPath: binaryPath,
+            chatgptAuth: chatgptAuth,
+            hasLocalSessions: hasLocalSessions
+        )
 
         DebugFlowLogger.shared.log(
             stage: .detection,
@@ -34,9 +44,18 @@ enum CodexDetector {
     }
 
     static func findBinary(home: String = FileManager.default.homeDirectoryForCurrentUser.path) -> String? {
-        var candidates = [
-            "\(home)/Applications/Codex.app/Contents/Resources/codex",
-            "\(home)/Applications/ChatGPT.app/Contents/Resources/codex",
+        let applications = home == FileManager.default.homeDirectoryForCurrentUser.path
+            ? ["/Applications", "\(home)/Applications"] : ["\(home)/Applications"]
+        let bundledBinaries = applications.flatMap { directory in
+            ["Codex", "ChatGPT"].flatMap { app in
+                let resources = "\(directory)/\(app).app/Contents/Resources"
+                return [
+                    "\(resources)/codex-cli/CodexCLI.app/Contents/MacOS/codex",
+                    "\(resources)/codex",
+                ]
+            }
+        }
+        let candidates = bundledBinaries + [
             "\(home)/Library/Application Support/com.conductor.app/bin/codex",
             "\(home)/.asdf/shims/codex",
             "/opt/homebrew/bin/codex",
@@ -44,12 +63,6 @@ enum CodexDetector {
             "\(home)/.local/bin/codex",
             "\(home)/.npm/bin/codex",
         ]
-        if home == FileManager.default.homeDirectoryForCurrentUser.path {
-            candidates.insert(contentsOf: [
-                "/Applications/Codex.app/Contents/Resources/codex",
-                "/Applications/ChatGPT.app/Contents/Resources/codex",
-            ], at: 0)
-        }
         for path in candidates where FileManager.default.isExecutableFile(atPath: path) {
             return path
         }

@@ -35,8 +35,8 @@ struct ClaudeSessionScanner: Sendable {
         var nextStates: [String: FileState] = [:]
 
         for projectDirectory in projectDirectories {
-            let values = try projectDirectory.resourceValues(forKeys: [.isDirectoryKey])
-            guard values.isDirectory == true else { continue }
+            guard (try? projectDirectory.resourceValues(forKeys: [.isDirectoryKey]).isDirectory) == true
+            else { continue }
 
             let files: [URL]
             do {
@@ -49,63 +49,15 @@ struct ClaudeSessionScanner: Sendable {
             }
 
             for file in files {
-                let resourceValues = try file.resourceValues(forKeys: [.contentModificationDateKey, .fileSizeKey])
-                guard let modificationDate = resourceValues.contentModificationDate,
-                      modificationDate >= cutoff,
-                      let fileSize = resourceValues.fileSize
-                else {
-                    continue
+                let previous = previousStates[file.path]
+                do {
+                    nextStates[file.path] = try readTranscript(file, previous: previous, cutoff: cutoff)
+                } catch {
+                    // A transcript can be rotated or become unreadable while another session is active.
+                    if let previous, previous.modificationDate >= cutoff {
+                        nextStates[file.path] = previous
+                    }
                 }
-
-                let path = file.path
-                let size = UInt64(fileSize)
-                let projectName = projectDirectory.lastPathComponent
-                let sessionId = file.deletingPathExtension().lastPathComponent
-
-                if let previous = previousStates[path],
-                   previous.offset == size,
-                   previous.modificationDate == modificationDate
-                {
-                    nextStates[path] = previous
-                    continue
-                }
-
-                let mustRestart = previousStates[path].map {
-                    size < $0.offset || (size == $0.offset && modificationDate != $0.modificationDate)
-                } ?? true
-
-                let state: FileState
-                if mustRestart {
-                    let data = try Data(contentsOf: file)
-                    let result = JSONLParser.parseCompleteLines(
-                        in: data,
-                        sessionId: sessionId,
-                        projectName: projectName
-                    )
-                    state = FileState(
-                        offset: UInt64(data.count),
-                        modificationDate: modificationDate,
-                        entries: result.entries,
-                        trailingLine: result.trailingLine
-                    )
-                } else if let previous = previousStates[path] {
-                    let appendedData = try readAppendedData(from: file, offset: previous.offset)
-                    let result = JSONLParser.parseCompleteLines(
-                        in: previous.trailingLine + appendedData,
-                        sessionId: sessionId,
-                        projectName: projectName
-                    )
-                    state = FileState(
-                        offset: size,
-                        modificationDate: modificationDate,
-                        entries: previous.entries + result.entries,
-                        trailingLine: result.trailingLine
-                    )
-                } else {
-                    continue
-                }
-
-                nextStates[path] = state
             }
         }
 
@@ -148,6 +100,39 @@ struct ClaudeSessionScanner: Sendable {
         }
 
         return false
+    }
+
+    private static func readTranscript(_ file: URL, previous: FileState?, cutoff: Date) throws -> FileState? {
+        let values = try file.resourceValues(forKeys: [.contentModificationDateKey, .fileSizeKey, .isRegularFileKey])
+        guard values.isRegularFile == true,
+              let modificationDate = values.contentModificationDate,
+              modificationDate >= cutoff,
+              let fileSize = values.fileSize
+        else { return nil }
+
+        let size = UInt64(fileSize)
+        if let previous, previous.offset == size, previous.modificationDate == modificationDate {
+            return previous
+        }
+
+        let incremental = previous.flatMap { size > $0.offset ? $0 : nil }
+        let addedData: Data
+        if let incremental {
+            addedData = try readAppendedData(from: file, offset: incremental.offset)
+        } else {
+            addedData = try Data(contentsOf: file)
+        }
+        let parsed = JSONLParser.parseCompleteLines(
+            in: (incremental?.trailingLine ?? Data()) + addedData,
+            sessionId: file.deletingPathExtension().lastPathComponent,
+            projectName: file.deletingLastPathComponent().lastPathComponent
+        )
+        return FileState(
+            offset: (incremental?.offset ?? 0) + UInt64(addedData.count),
+            modificationDate: modificationDate,
+            entries: (incremental?.entries ?? []) + parsed.entries,
+            trailingLine: parsed.trailingLine
+        )
     }
 
     private static func readAppendedData(from file: URL, offset: UInt64) throws -> Data {

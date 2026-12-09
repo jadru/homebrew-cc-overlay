@@ -3,6 +3,7 @@ import PackageDescription
 
 let package = Package(
     name: "CC-Overlay",
+    defaultLocalization: "en",
     platforms: [.macOS(.v15)],
     products: [
         .executable(name: "cc-overlay", targets: ["CCOverlay"])
@@ -17,6 +18,7 @@ let package = Package(
             exclude: ["Info.plist", "cc-overlay.entitlements"],
             resources: [
                 .copy("Resources/ProviderIcons"),
+                .process("Resources/ko.lproj"),
             ],
             linkerSettings: [
                 .unsafeFlags([

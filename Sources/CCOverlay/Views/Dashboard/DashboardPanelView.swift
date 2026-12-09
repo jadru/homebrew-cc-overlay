@@ -94,13 +94,14 @@ struct DashboardPanelView: View {
 
     @ViewBuilder
     private var contentArea: some View {
-        VStack(spacing: 10) {
+        VStack(spacing: DesignTokens.Spacing.small) {
             panelContent
 
             UpdateBannerView(updateService: updateService)
             footerSection
         }
-        .padding(DesignTokens.Spacing.medium)
+        .padding(.horizontal, DesignTokens.Spacing.large)
+        .padding(.vertical, DesignTokens.Spacing.small)
         .frame(maxWidth: .infinity, alignment: .leading)
         .sheet(item: $activeSheet, content: detailSheet)
     }
@@ -128,26 +129,25 @@ struct DashboardPanelView: View {
     }
 
     private var menuHeader: some View {
-        HStack(alignment: .firstTextBaseline) {
+        HStack(spacing: 8) {
             Text("CC Overlay")
-                .font(.system(size: 15, weight: .bold, design: .rounded))
+                .font(.system(size: 18, weight: .semibold))
 
             Spacer()
 
             SettingsLink {
                 Image(systemName: "gearshape")
                     .font(.system(size: 13, weight: .semibold))
-                    .frame(width: 44, height: 44)
+                    .frame(width: 32, height: 32)
                     .contentShape(Rectangle())
             }
             .buttonStyle(PressableButtonStyle())
             .background {
-                RoundedRectangle(cornerRadius: 10, style: .continuous)
-                    .fill(Color.primary.opacity(0.07))
-                    .frame(width: 30, height: 30)
+                RoundedRectangle(cornerRadius: 8, style: .continuous)
+                    .fill(Color.surfaceElevated)
             }
-            .accessibilityLabel("Open settings")
-            .help("Settings")
+            .accessibilityLabel(AppLocalization.text("Open settings"))
+            .help(AppLocalization.text("Settings"))
         }
     }
 
@@ -173,12 +173,12 @@ struct DashboardPanelView: View {
         switch destination {
         case .usage:
             if let provider = displayedProvider {
-                DashboardDetailSheet(title: "Usage") {
+                DashboardDetailSheet(title: AppLocalization.text("Usage")) {
                     usageSheetContent(for: provider)
                 }
             } else {
-                DashboardDetailSheet(title: "Usage") {
-                    ContentUnavailableView("Usage unavailable", systemImage: "chart.bar")
+                DashboardDetailSheet(title: AppLocalization.text("Usage")) {
+                    ContentUnavailableView(AppLocalization.text("Usage unavailable"), systemImage: "chart.bar")
                 }
             }
         }
@@ -218,7 +218,7 @@ struct DashboardPanelView: View {
 
             HStack(spacing: 8) {
                 Button(action: refreshData) {
-                    Label("Refresh", systemImage: "arrow.clockwise")
+                    Label(AppLocalization.text("Refresh"), systemImage: "arrow.clockwise")
                         .font(.system(size: 11, weight: .medium))
                 }
                 .buttonStyle(.bordered)
@@ -226,7 +226,7 @@ struct DashboardPanelView: View {
                 .disabled(panelState == .loading)
 
                 SettingsLink {
-                    Label("Settings", systemImage: "gearshape")
+                    Label(AppLocalization.text("Settings"), systemImage: "gearshape")
                         .font(.system(size: 11, weight: .medium))
                 }
                 .buttonStyle(.bordered)
@@ -367,7 +367,7 @@ struct DashboardPanelView: View {
                     let data = multiService.usageData(for: provider)
                     UsageExportService.copyToClipboard(UsageExportService.markdownSummary(data: data))
                 } label: {
-                    Label("Copy summary", systemImage: "square.and.arrow.up")
+                    Label(AppLocalization.text("Copy summary"), systemImage: "square.and.arrow.up")
                 }
 
                 let exportEntries = multiService.usageExportEntries(for: provider)
@@ -379,19 +379,19 @@ struct DashboardPanelView: View {
                             )
                         }
                     } label: {
-                        Label("Export local usage CSV", systemImage: "arrow.down.doc")
+                        Label(AppLocalization.text("Export local usage CSV"), systemImage: "arrow.down.doc")
                     }
                     .help("Save locally read transcript usage as a CSV file")
                 }
             }
 
             Button(action: refreshData) {
-                Label("Refresh usage", systemImage: "arrow.clockwise")
+                Label(AppLocalization.text("Refresh usage"), systemImage: "arrow.clockwise")
             }
             .disabled(multiService.isLoading)
 
             Button(role: .destructive, action: { NSApplication.shared.terminate(nil) }) {
-                Label("Quit CC-Overlay", systemImage: "power")
+                Label(AppLocalization.text("Quit CC-Overlay"), systemImage: "power")
             }
         } label: {
             Image(systemName: "ellipsis")
@@ -402,11 +402,11 @@ struct DashboardPanelView: View {
         .menuStyle(.button)
         .menuIndicator(.hidden)
         .buttonStyle(.plain)
-        .frame(width: 44, height: 44)
+        .frame(width: 32, height: 28)
         .contentShape(Rectangle())
         .fixedSize(horizontal: true, vertical: true)
-        .accessibilityLabel("More actions")
-        .help("More actions")
+        .accessibilityLabel(AppLocalization.text("More actions"))
+        .help(AppLocalization.text("More actions"))
     }
 
     // MARK: - Footer
@@ -416,13 +416,20 @@ struct DashboardPanelView: View {
         if !availableProviders.isEmpty {
             let status = footerStatus
 
-            VStack(spacing: 6) {
+            VStack(spacing: 4) {
+                Divider()
                 HStack(spacing: 5) {
                     if let lastRefresh = multiService.lastRefresh {
-                        Image(systemName: "clock")
-                            .font(.system(size: 9))
-                        Text("Updated \(lastRefresh, style: .relative) ago")
+                        TimelineView(.periodic(from: .now, by: 15)) { _ in
+                            Label(
+                                AppLocalization.text(
+                                    "Updated %@",
+                                    lastRefresh.formatted(.relative(presentation: .numeric, unitsStyle: .abbreviated))
+                                ),
+                                systemImage: "clock"
+                            )
                             .font(.system(size: 10))
+                        }
                     }
 
                     Spacer()
@@ -431,14 +438,14 @@ struct DashboardPanelView: View {
                         Circle()
                             .fill(status.tint)
                             .frame(width: 5, height: 5)
-                        Text(status.label)
+                        Text(AppLocalization.text(status.label))
                     }
                     .font(.system(size: 10, weight: .medium))
                     .foregroundStyle(.secondary)
 
                     overflowMenu
                 }
-                .foregroundStyle(.tertiary)
+                .foregroundStyle(.secondary)
 
                 if let error = multiService.error {
                     ErrorBannerView(
@@ -582,7 +589,7 @@ private struct DashboardDetailSheet<Content: View>: View {
                         .frame(width: 28, height: 28)
                 }
                 .buttonStyle(PressableButtonStyle())
-                .accessibilityLabel("Close \(title)")
+                .accessibilityLabel(AppLocalization.text("Close %@", title))
                 .help("Close \(title)")
                 .frame(width: 44, height: 44)
                 .contentShape(Rectangle())
@@ -591,7 +598,7 @@ private struct DashboardDetailSheet<Content: View>: View {
                         .fill(Color.primary.opacity(0.07))
                         .frame(width: 28, height: 28)
                 }
-                .accessibilityLabel("Close \(title)")
+                .accessibilityLabel(AppLocalization.text("Close %@", title))
             }
             .padding(.horizontal, 16)
             .padding(.vertical, 12)

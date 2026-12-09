@@ -15,8 +15,13 @@ EXECUTABLE="$CONTENTS/MacOS/cc-overlay"
 [[ "$(plutil -extract CFBundleExecutable raw "$INFO_PLIST")" == "cc-overlay" ]]
 [[ "$(plutil -extract CFBundlePackageType raw "$INFO_PLIST")" == "APPL" ]]
 RESOURCE_BUNDLE="$CONTENTS/Resources/CC-Overlay_CCOverlay.bundle"
-[[ -f "$RESOURCE_BUNDLE/ProviderIcons/claude-code.svg" ]]
-[[ -f "$RESOURCE_BUNDLE/ProviderIcons/codex.svg" ]]
+RESOURCE_DIR="$RESOURCE_BUNDLE"
+if [[ -d "$RESOURCE_BUNDLE/Contents/Resources" ]]; then
+  RESOURCE_DIR="$RESOURCE_BUNDLE/Contents/Resources"
+fi
+for resource in ProviderIcons/claude-code.svg ProviderIcons/codex.svg ko.lproj/Localizable.strings; do
+  [[ -f "$RESOURCE_DIR/$resource" ]] || { echo "Missing release resource: $resource" >&2; exit 1; }
+done
 
 codesign --verify --deep --strict --verbose=2 "$APP_BUNDLE"
 

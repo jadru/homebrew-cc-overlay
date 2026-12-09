@@ -1,67 +1,67 @@
+import CoreServices
 import Foundation
 
-final class FileWatcher: @unchecked Sendable {
-    private var sources: [DispatchSourceFileSystemObject] = []
+/// Watches a directory tree with one stream, including writes to existing transcripts.
+final class FileWatcher {
+    private final class Handler {
+        let onChange: @Sendable () -> Void
+
+        init(onChange: @escaping @Sendable () -> Void) {
+            self.onChange = onChange
+        }
+    }
+
+    private var stream: FSEventStreamRef?
 
     init?(directory: String, onChange: @escaping @Sendable () -> Void) {
-        let paths = Self.observedPaths(rootDirectory: directory)
-        guard !paths.isEmpty else { return nil }
+        guard FileManager.default.fileExists(atPath: directory) else { return nil }
+        let handler = Handler(onChange: onChange)
+        var context = FSEventStreamContext(
+            version: 0,
+            info: Unmanaged.passUnretained(handler).toOpaque(),
+            retain: { pointer in
+                guard let pointer else { return nil }
+                _ = Unmanaged<Handler>.fromOpaque(pointer).retain()
+                return pointer
+            },
+            release: { pointer in
+                guard let pointer else { return }
+                Unmanaged<Handler>.fromOpaque(pointer).release()
+            },
+            copyDescription: nil
+        )
+        let flags = kFSEventStreamCreateFlagFileEvents | kFSEventStreamCreateFlagIgnoreSelf
+        guard let stream = FSEventStreamCreate(
+            kCFAllocatorDefault,
+            { _, info, _, _, _, _ in
+                guard let info else { return }
+                Unmanaged<Handler>.fromOpaque(info).takeUnretainedValue().onChange()
+            },
+            &context,
+            [directory] as CFArray,
+            FSEventStreamEventId(kFSEventStreamEventIdSinceNow),
+            0.75,
+            FSEventStreamCreateFlags(flags)
+        ) else { return nil }
 
-        for path in paths {
-            let fileDescriptor = open(path, O_EVTONLY)
-            guard fileDescriptor >= 0 else { continue }
-
-            let source = DispatchSource.makeFileSystemObjectSource(
-                fileDescriptor: fileDescriptor,
-                eventMask: [.write, .extend, .rename, .delete],
-                queue: .global(qos: .utility)
-            )
-
-            source.setEventHandler {
-                DispatchQueue.main.async(execute: onChange)
-            }
-            source.setCancelHandler {
-                close(fileDescriptor)
-            }
-            source.resume()
-            sources.append(source)
+        FSEventStreamSetDispatchQueue(stream, .main)
+        guard FSEventStreamStart(stream) else {
+            FSEventStreamInvalidate(stream)
+            FSEventStreamRelease(stream)
+            return nil
         }
-
-        guard !sources.isEmpty else { return nil }
+        self.stream = stream
     }
 
     func stop() {
-        for source in sources {
-            source.cancel()
-        }
-        sources.removeAll()
+        guard let stream else { return }
+        self.stream = nil
+        FSEventStreamStop(stream)
+        FSEventStreamInvalidate(stream)
+        FSEventStreamRelease(stream)
     }
 
     deinit {
         stop()
-    }
-
-    private static func observedPaths(rootDirectory: String) -> [String] {
-        let fileManager = FileManager.default
-        let rootURL = URL(fileURLWithPath: rootDirectory)
-        guard let projectDirectories = try? fileManager.contentsOfDirectory(
-            at: rootURL,
-            includingPropertiesForKeys: [.isDirectoryKey]
-        ) else {
-            return fileManager.fileExists(atPath: rootDirectory) ? [rootDirectory] : []
-        }
-
-        var paths = [rootDirectory]
-        for projectDirectory in projectDirectories {
-            guard (try? projectDirectory.resourceValues(forKeys: [.isDirectoryKey]).isDirectory) == true else {
-                continue
-            }
-            paths.append(projectDirectory.path)
-
-            if let files = try? fileManager.contentsOfDirectory(at: projectDirectory, includingPropertiesForKeys: nil) {
-                paths.append(contentsOf: files.filter { $0.pathExtension == "jsonl" }.map(\.path))
-            }
-        }
-        return paths
     }
 }

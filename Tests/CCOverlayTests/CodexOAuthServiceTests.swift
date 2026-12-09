@@ -2,6 +2,58 @@ import XCTest
 @testable import CCOverlay
 
 final class CodexOAuthServiceTests: XCTestCase {
+    func testLifetimeTokensPreserveZeroAndDistinguishMissingUsage() {
+        let populated = Data(#"{"result":{"summary":{"lifetimeTokens":8450001234}}}"#.utf8)
+        let zero = Data(#"{"result":{"summary":{"lifetimeTokens":0}}}"#.utf8)
+        let missing = Data(#"{"result":{"summary":{}}}"#.utf8)
+        XCTAssertEqual(CodexAppServerService.parseLifetimeTokens(populated), 8_450_001_234)
+        XCTAssertEqual(CodexAppServerService.parseLifetimeTokens(zero), 0)
+        XCTAssertNil(CodexAppServerService.parseLifetimeTokens(missing))
+    }
+
+    func testCreditBalanceDropsFractionWithoutRoundingUp() {
+        func display(_ balance: String?, unlimited: Bool = false) -> String {
+            CreditsDisplayInfo(
+                planType: "Pro",
+                hasCredits: false,
+                unlimited: unlimited,
+                balance: balance,
+                extraUsageEnabled: false
+            ).balanceDisplay
+        }
+        XCTAssertEqual(display("0"), "0")
+        XCTAssertEqual(display("25.0"), "25")
+        XCTAssertEqual(display("25.99"), "25")
+        XCTAssertEqual(display("0.99"), "0")
+        XCTAssertEqual(display("12000.9999999999999"), "12000")
+        XCTAssertEqual(display(nil), "Unavailable")
+        XCTAssertEqual(display(nil, unlimited: true), "Unlimited")
+    }
+
+    func testDiscoversStoredAndSeparateCodexHomesWithoutDuplicatingCurrentHome() throws {
+        let root = FileManager.default.temporaryDirectory
+            .appendingPathComponent(UUID().uuidString, isDirectory: true)
+        let separateHome = root.appendingPathComponent(".codex-accounts/work", isDirectory: true)
+        let defaultHome = root.appendingPathComponent(".codex", isDirectory: true)
+        let suiteName = "CodexProfilesTests.\(UUID().uuidString)"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suiteName))
+        defer {
+            defaults.removePersistentDomain(forName: suiteName)
+            try? FileManager.default.removeItem(at: root)
+        }
+        try FileManager.default.createDirectory(at: separateHome, withIntermediateDirectories: true)
+        try Data("{}".utf8).write(to: separateHome.appendingPathComponent("auth.json"))
+        defaults.set(
+            Data(#"[{"displayName":"Personal","codexHome":"~/.codex","isEnabled":true}]"#.utf8),
+            forKey: "codexAccountProfiles.v2"
+        )
+
+        let profiles = CodexAccountProfile.discover(defaults: defaults, userHome: root, currentHome: defaultHome.path)
+
+        XCTAssertEqual(profiles.map(\.displayName), ["Personal", "work"])
+        XCTAssertEqual(Set(profiles.map(\.id)).count, 2)
+    }
+
     func testRejectsResponseWithoutPrimaryRateLimit() throws {
         let data = try JSONSerialization.data(withJSONObject: [
             "plan_type": "pro",

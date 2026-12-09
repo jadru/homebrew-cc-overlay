@@ -88,16 +88,20 @@ enum OverlayUsagePresentation {
     static func compactValue(for data: ProviderUsageData) -> CompactValue? {
         guard data.isAvailable else { return nil }
 
-        if shouldShowTokenCount(for: data), let tokenCount = tokenCount(for: data), tokenCount > 0 {
+        if shouldShowTokenCount(for: data), let tokenCount = tokenCount(for: data) {
             return .tokenCount(tokenCount)
         }
-        return .remainingPercentage(Int(data.remainingPercentage.rounded()))
+        return .remainingPercentage(Int(summaryRemainingPercentage(for: data).rounded()))
+    }
+
+    static func summaryRemainingPercentage(for data: ProviderUsageData) -> Double {
+        UsageDecisionEngine.headroom(for: data)
     }
 
     private static func shouldShowTokenCount(for data: ProviderUsageData) -> Bool {
-        data.enterpriseQuota != nil
-            || data.isEstimated
-            || data.creditsInfo?.unlimited == true
+        if data.isEstimated { return true }
+        return (data.enterpriseQuota != nil || data.creditsInfo?.unlimited == true)
+            && windowBuckets(for: data).isEmpty
     }
 
     private static func tokenCount(for data: ProviderUsageData) -> Int? {

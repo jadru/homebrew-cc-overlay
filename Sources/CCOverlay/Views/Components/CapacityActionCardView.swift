@@ -4,62 +4,82 @@ struct CapacityActionCardView: View {
     let decision: CapacityDecision
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            HStack(alignment: .firstTextBaseline) {
-                Label("Next action", systemImage: iconName)
-                    .font(.system(size: 11, weight: .semibold))
-                    .foregroundStyle(.secondary)
+        HStack(alignment: .top, spacing: 11) {
+            Image(systemName: iconName)
+                .font(.system(size: 14, weight: .semibold))
+                .foregroundStyle(tint)
+                .frame(width: 32, height: 32)
+                .background(tint.opacity(0.13), in: RoundedRectangle(cornerRadius: 8))
+                .accessibilityHidden(true)
 
-                Spacer()
-
-                Text(nextSafeLabel)
-                    .font(.system(size: 10, weight: .semibold, design: .rounded))
-                    .foregroundStyle(tint)
-            }
-
-            Text(decision.title)
-                .font(.system(size: 16, weight: .bold, design: .rounded))
-                .foregroundStyle(.primary)
-
-            Text(decision.detail)
-                .font(.system(size: 11))
-                .foregroundStyle(.secondary)
-                .fixedSize(horizontal: false, vertical: true)
-
-            HStack(spacing: 6) {
-                if let provider = decision.recommendedProvider {
-                    Label(provider.rawValue, systemImage: provider.iconName)
+            VStack(alignment: .leading, spacing: 5) {
+                HStack(alignment: .firstTextBaseline, spacing: 8) {
+                    Text(decision.kind == .run ? AppLocalization.text("Ready to run") : decision.title)
+                        .font(.system(size: 16, weight: .semibold))
+                        .fixedSize(horizontal: false, vertical: true)
+                        .layoutPriority(1)
+                    Spacer(minLength: 0)
+                    if let nextSafeLabel {
+                        Text(nextSafeLabel)
+                            .font(.system(size: 10, weight: .semibold))
+                            .foregroundStyle(.secondary)
+                            .lineLimit(1)
+                    }
                 }
-                Label("\(decision.confidence.label) confidence", systemImage: "checkmark.seal")
-            }
-            .font(.system(size: 9, weight: .medium))
-            .foregroundStyle(.secondary)
 
-            if let reason = decision.reasons.first {
-                Label(reason, systemImage: "info.circle")
-                    .font(.system(size: 10))
+                Text(decision.detail)
+                    .font(.system(size: 11))
                     .foregroundStyle(.secondary)
-                    .lineLimit(2)
+                    .fixedSize(horizontal: false, vertical: true)
+
+                if let reason = decision.systemReadiness.reasons.first,
+                   decision.systemReadiness.status != .unavailable {
+                    Text(reason)
+                        .font(.system(size: 11, weight: .medium))
+                        .foregroundStyle(.primary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+
+                HStack(spacing: 10) {
+                    if let provider = decision.recommendedProvider {
+                        HStack(spacing: 4) {
+                            ProviderIconView(provider: provider, size: 11)
+                            Text(provider.rawValue)
+                        }
+                    }
+                    Label(confidenceLabel, systemImage: "checkmark.seal")
+                }
+                .font(.system(size: 10, weight: .medium))
+                .foregroundStyle(.secondary)
+                .padding(.top, 2)
             }
         }
-        .padding(11)
+        .padding(10)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .compatGlassRoundedRect(cornerRadius: 12, interactive: false, tint: tint.opacity(0.07))
-        .accessibilityElement(children: .combine)
-        .accessibilityLabel("Next action")
-        .accessibilityValue(accessibilityValue)
-    }
-
-    private var nextSafeLabel: String {
-        guard let nextSafeAt = decision.nextSafeAt else {
-            return decision.kind == .waitForMac ? "Check after recovery" : "Check status"
+        .background(tint.opacity(0.06), in: RoundedRectangle(cornerRadius: DesignTokens.CornerRadius.medium))
+        .overlay {
+            RoundedRectangle(cornerRadius: DesignTokens.CornerRadius.medium)
+                .strokeBorder(tint.opacity(0.16))
+                .allowsHitTesting(false)
         }
-        if nextSafeAt.timeIntervalSinceNow <= 5 { return "Now" }
-        return "Safe \(nextSafeAt.formatted(.relative(presentation: .named)))"
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel(AppLocalization.text("Next action"))
     }
 
-    private var accessibilityValue: String {
-        [decision.title, decision.detail, nextSafeLabel].joined(separator: ". ")
+    private var nextSafeLabel: String? {
+        guard let nextSafeAt = decision.nextSafeAt else {
+            return nil
+        }
+        if nextSafeAt.timeIntervalSinceNow <= 5 { return AppLocalization.text("Now") }
+        return AppLocalization.text("Recheck %@", nextSafeAt.formatted(.relative(presentation: .numeric)))
+    }
+
+    private var confidenceLabel: String {
+        switch decision.confidence {
+        case .high: AppLocalization.text("High confidence")
+        case .medium: AppLocalization.text("Medium confidence")
+        case .low: AppLocalization.text("Low confidence")
+        }
     }
 
     private var iconName: String {

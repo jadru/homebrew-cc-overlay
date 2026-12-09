@@ -33,6 +33,31 @@ actor CodexAppServerService {
 
     private var cache: Cache?
     private var lastFailureAt: Date?
+    private var tokenCache: (accountID: String?, checkedAt: Date, count: Int?)?
+
+    func fetchLifetimeTokens(
+        binaryPath: String,
+        codexHome: String,
+        accountID: String?,
+        now: Date = Date()
+    ) async -> Int? {
+        if let tokenCache, tokenCache.accountID == accountID,
+           now.timeIntervalSince(tokenCache.checkedAt) < 5 * 60 {
+            return tokenCache.count
+        }
+
+        let count = await Task.detached(priority: .utility) {
+            guard let response = try? Self.query(
+                binaryPath: binaryPath,
+                codexHome: codexHome,
+                method: "account/usage/read",
+                timeout: 5
+            ) else { return nil as Int? }
+            return Self.parseLifetimeTokens(response)
+        }.value
+        tokenCache = (accountID, now, count)
+        return count
+    }
 
     func fetchResetCredits(
         binaryPath: String,
@@ -54,7 +79,13 @@ actor CodexAppServerService {
 
         do {
             let snapshot = try await Task.detached(priority: .utility) {
-                try Self.queryResetCredits(binaryPath: binaryPath, codexHome: codexHome, timeout: 5)
+                let response = try Self.query(
+                    binaryPath: binaryPath,
+                    codexHome: codexHome,
+                    method: "account/rateLimits/read",
+                    timeout: 5
+                )
+                return try Self.parseRateLimitResetResponse(response)
             }.value
             cache = Cache(
                 binaryPath: binaryPath,
@@ -101,11 +132,21 @@ actor CodexAppServerService {
         )
     }
 
-    nonisolated private static func queryResetCredits(
+    nonisolated static func parseLifetimeTokens(_ data: Data) -> Int? {
+        guard let root = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+              let result = root["result"] as? [String: Any],
+              let summary = result["summary"] as? [String: Any],
+              let count = integerValue(summary["lifetimeTokens"]), count >= 0
+        else { return nil }
+        return count
+    }
+
+    nonisolated private static func query(
         binaryPath: String,
         codexHome: String,
+        method: String,
         timeout: TimeInterval
-    ) throws -> CodexOAuthService.RateLimitResetCredits {
+    ) throws -> Data {
         guard FileManager.default.isExecutableFile(atPath: binaryPath) else {
             throw ServiceError.unavailable
         }
@@ -142,7 +183,7 @@ actor CodexAppServerService {
             throw ServiceError.unavailable
         }
 
-        let messages = resetCreditRequestMessages()
+        let messages = requestMessages(method: method)
 
         func send(_ message: [String: Any]) throws {
             let encoded = try JSONSerialization.data(withJSONObject: message)
@@ -161,12 +202,14 @@ actor CodexAppServerService {
         else {
             throw ServiceError.timedOut
         }
-        return try parseRateLimitResetResponse(response)
+        return response
     }
 
     /// Parameterless app-server requests omit the `params` object.
-    nonisolated static func resetCreditRequestMessages() -> [[String: Any]] {
-        [
+    nonisolated private static func requestMessages(method: String) -> [[String: Any]] {
+        var request: [String: Any] = ["method": method, "id": 2]
+        if method == "account/usage/read" { request["params"] = [String: Any]() }
+        return [
             [
                 "method": "initialize",
                 "id": 1,
@@ -176,10 +219,11 @@ actor CodexAppServerService {
                         "title": "CC-Overlay",
                         "version": AppConstants.version,
                     ],
+                    "capabilities": ["experimentalApi": true],
                 ],
             ],
             ["method": "initialized"],
-            ["method": "account/rateLimits/read", "id": 2],
+            request,
         ]
     }
 

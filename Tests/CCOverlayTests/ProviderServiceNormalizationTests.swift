@@ -152,6 +152,70 @@ final class ProviderServiceNormalizationTests: XCTestCase {
         XCTAssertEqual(buckets.map(\.label), ["5H", "7D"])
         XCTAssertEqual(buckets.map(\.percentage), [95, 14])
         XCTAssertEqual(buckets.map(\.showWarning), [false, true])
+        XCTAssertEqual(OverlayUsagePresentation.compactValue(for: data), .remainingPercentage(14))
+    }
+
+    func testCodexSummaryUsesTheLowerReportedLimitIncludingZero() {
+        func codex(fiveHourUsed: Double, weeklyUsed: Double?) -> ProviderUsageData {
+            var buckets = [RateBucket(label: "5h", utilization: fiveHourUsed)]
+            if let weeklyUsed { buckets.append(RateBucket(label: "7d", utilization: weeklyUsed)) }
+            return ProviderUsageData(
+                provider: .codex,
+                isAvailable: true,
+                usedPercentage: fiveHourUsed,
+                remainingPercentage: 100 - fiveHourUsed,
+                primaryWindowLabel: "5h",
+                rateLimitBuckets: buckets,
+                tokenCount: 12_000,
+                creditsInfo: CreditsDisplayInfo(
+                    planType: "Pro", hasCredits: true, unlimited: true, balance: nil, extraUsageEnabled: true
+                )
+            )
+        }
+
+        let scenarios: [(data: ProviderUsageData, remaining: Int)] = [
+            (codex(fiveHourUsed: 0, weeklyUsed: 100), 0),
+            (codex(fiveHourUsed: 85, weeklyUsed: 20), 15),
+            (codex(fiveHourUsed: 20, weeklyUsed: nil), 80),
+        ]
+        for scenario in scenarios {
+            XCTAssertEqual(OverlayUsagePresentation.summaryRemainingPercentage(for: scenario.data), Double(scenario.remaining))
+            XCTAssertEqual(OverlayUsagePresentation.compactValue(for: scenario.data), .remainingPercentage(scenario.remaining))
+        }
+    }
+
+    func testClaudeSummaryUsesItsMostRestrictiveSubscriptionWindow() {
+        func claude(fiveHourUsed: Double, weeklyUsed: Double) -> ProviderUsageData {
+            ProviderUsageData(
+                provider: .claudeCode,
+                isAvailable: true,
+                usedPercentage: fiveHourUsed,
+                remainingPercentage: 100 - fiveHourUsed,
+                primaryWindowLabel: "5h",
+                rateLimitBuckets: [
+                    RateBucket(label: "5h", utilization: fiveHourUsed),
+                    RateBucket(label: "1w", utilization: weeklyUsed),
+                    RateBucket(label: "Sonnet", utilization: 100),
+                ],
+                tokenCount: 12_000
+            )
+        }
+
+        let weeklyLimited = claude(fiveHourUsed: 20, weeklyUsed: 100)
+        XCTAssertEqual(OverlayUsagePresentation.summaryRemainingPercentage(for: weeklyLimited), 0)
+        XCTAssertEqual(OverlayUsagePresentation.compactValue(for: weeklyLimited), .remainingPercentage(0))
+
+        let sessionLimited = claude(fiveHourUsed: 85, weeklyUsed: 20)
+        XCTAssertEqual(OverlayUsagePresentation.summaryRemainingPercentage(for: sessionLimited), 15)
+        XCTAssertEqual(OverlayUsagePresentation.compactValue(for: sessionLimited), .remainingPercentage(15))
+    }
+
+    func testTokenCountsUseCompactDecimalUnitsThroughTrillions() {
+        XCTAssertEqual(NumberFormatting.formatTokenCount(500), "500")
+        XCTAssertEqual(NumberFormatting.formatTokenCount(1_234), "1.2K")
+        XCTAssertEqual(NumberFormatting.formatTokenCount(1_500_000), "1.5M")
+        XCTAssertEqual(NumberFormatting.formatTokenCount(169_345_475_915), "169.3B")
+        XCTAssertEqual(NumberFormatting.formatTokenCount(1_500_000_000_000), "1.5T")
     }
 
     func testRateWindowPaceFlagsFastBurnAgainstResetWindow() {

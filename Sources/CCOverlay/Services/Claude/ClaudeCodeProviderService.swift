@@ -91,9 +91,7 @@ final class ClaudeCodeProviderService: BaseProviderService, ProviderServiceProto
         fileWatcher?.stop()
         fileWatcher = FileWatcher(directory: claudeProjectsPath) { [weak self] in
             Task { @MainActor in
-                guard let self else { return }
-                self.installFileWatcher()
-                self.refresh()
+                self?.refresh()
             }
         }
     }
@@ -114,7 +112,8 @@ final class ClaudeCodeProviderService: BaseProviderService, ProviderServiceProto
             aggregatedUsage = UsageCalculator.aggregate(entries: scan.entries)
             localDataWasRead = true
         } catch {
-            AppLogger.data.error("JSONL refresh failed: \(error.localizedDescription)")
+            let failure = error as NSError
+            AppLogger.data.error("JSONL refresh failed (\(failure.domain, privacy: .public) \(failure.code, privacy: .public)): \(error.localizedDescription)")
             setError(error.localizedDescription)
         }
 
@@ -230,7 +229,7 @@ final class ClaudeCodeProviderService: BaseProviderService, ProviderServiceProto
 
         return ProviderUsageData(
             provider: .claudeCode,
-            isAvailable: hasAPIData || agg.fiveHourWindow.totalTokens > 0,
+            isAvailable: hasAPIData || agg.dailyTotal.totalTokens > 0 || agg.fiveHourWindow.totalTokens > 0,
             isEstimated: !hasAPIData,
             usedPercentage: effectiveUsedPct,
             remainingPercentage: effectiveRemainingPct,
@@ -240,7 +239,8 @@ final class ClaudeCodeProviderService: BaseProviderService, ProviderServiceProto
             planName: effectivePlanName,
             estimatedCost: cost,
             tokenBreakdown: tokenData,
-            tokenCount: tokenData.usage.rawTokens,
+            tokenCount: agg.fiveHourWindow.totalTokens > 0 ? tokenData.usage.rawTokens : agg.dailyTotal.rawTokens,
+            tokenCountLabel: agg.fiveHourWindow.totalTokens > 0 ? "5h tokens" : "Today's tokens",
             enterpriseQuota: oauth.enterpriseQuota,
             exhaustionPrediction: exhaustionPrediction,
             lastActivityAt: agg.currentSession?.lastTimestamp,

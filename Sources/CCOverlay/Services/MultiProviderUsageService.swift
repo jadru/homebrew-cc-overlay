@@ -19,6 +19,8 @@ final class MultiProviderUsageService {
     private var isMonitoring = false
     private var monitoringInterval = AppConstants.defaultRefreshInterval
     private var monitoredProviders = Set<CLIProvider>()
+    private var codexProfiles: [CodexAccountProfile] = []
+    private var codexProfileServices: [String: CodexProviderService] = [:]
     private var detectionGeneration = 0
     @ObservationIgnored
     private let decisionHistory: DecisionHistoryStore
@@ -42,6 +44,17 @@ final class MultiProviderUsageService {
 
     func usageData(for provider: CLIProvider) -> ProviderUsageData {
         services[provider]?.usageData ?? .empty(for: provider)
+    }
+
+    var codexProfileUsage: [CodexProfileUsage] {
+        let currentPath = URL(fileURLWithPath: AppConstants.codexConfigPath, isDirectory: true)
+            .standardizedFileURL.resolvingSymlinksInPath().path
+        return codexProfiles.map { profile in
+            let data = profile.codexHome == currentPath
+                ? usageData(for: .codex)
+                : codexProfileServices[profile.id]?.usageData ?? .empty(for: .codex)
+            return CodexProfileUsage(profile: profile, data: data)
+        }
     }
 
     func usageExportEntries(for provider: CLIProvider) -> [ParsedUsageEntry] {
@@ -71,11 +84,15 @@ final class MultiProviderUsageService {
         }
     }
 
-    /// The provider with the lowest remaining percentage (most critical).
+    /// The provider with the lowest remaining percentage shown in the summary.
     var criticalProvider: CLIProvider? {
         activeProviders
-            .filter { usageData(for: $0).isAvailable }
-            .min { usageData(for: $0).remainingPercentage < usageData(for: $1).remainingPercentage }
+            .map { usageData(for: $0) }
+            .filter(\.isAvailable)
+            .min {
+                OverlayUsagePresentation.summaryRemainingPercentage(for: $0)
+                    < OverlayUsagePresentation.summaryRemainingPercentage(for: $1)
+            }?.provider
     }
 
     /// Global Run / Wait / Switch recommendation across every usable provider.
@@ -197,6 +214,10 @@ final class MultiProviderUsageService {
         for service in services.values {
             service.stopMonitoring()
         }
+        for service in codexProfileServices.values {
+            service.stopMonitoring()
+        }
+        codexProfileServices.removeAll()
     }
 
     func refresh() {
@@ -216,6 +237,9 @@ final class MultiProviderUsageService {
                 } else {
                     service.refresh()
                 }
+            }
+            for service in codexProfileServices.values {
+                service.refresh(forceNetwork: true)
             }
         }
     }
@@ -305,6 +329,27 @@ final class MultiProviderUsageService {
         }
 
         activeProviders = nextActiveProviders
+        if serviceFactory == nil, !Task.isCancelled {
+            await updateCodexProfiles()
+        }
+    }
+
+    private func updateCodexProfiles() async {
+        let profiles = CodexAccountProfile.discover()
+        let currentPath = URL(fileURLWithPath: AppConstants.codexConfigPath, isDirectory: true)
+            .standardizedFileURL.resolvingSymlinksInPath().path
+        let secondaryProfiles = profiles.filter { $0.isEnabled && $0.codexHome != currentPath }
+        let enabledIDs = Set(secondaryProfiles.map(\.id))
+        for id in codexProfileServices.keys.filter({ !enabledIDs.contains($0) }) {
+            codexProfileServices.removeValue(forKey: id)?.stopMonitoring()
+        }
+        for profile in secondaryProfiles where codexProfileServices[profile.id] == nil {
+            let service = CodexProviderService(codexHome: profile.codexHome, includeProjectUsage: false)
+            guard await service.detect(), !Task.isCancelled else { continue }
+            codexProfileServices[profile.id] = service
+            if isMonitoring { service.startMonitoring(interval: monitoringInterval) }
+        }
+        codexProfiles = profiles
     }
 
     private func createAndDetect(for provider: CLIProvider) async -> (any ProviderServiceProtocol)? {
@@ -345,10 +390,10 @@ final class MultiProviderUsageService {
 
     // MARK: - Backward Compatibility Helpers
 
-    /// Primary usage percentage (from the most critical provider, or Claude by default).
+    /// Usage percentage for the critical provider's summary, or Claude by default.
     var usedPercentage: Double {
         if let critical = criticalProvider {
-            return usageData(for: critical).usedPercentage
+            return 100 - OverlayUsagePresentation.summaryRemainingPercentage(for: usageData(for: critical))
         }
         return services[.claudeCode]?.usageData.usedPercentage ?? 0
     }

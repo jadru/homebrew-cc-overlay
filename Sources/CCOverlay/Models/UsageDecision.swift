@@ -74,8 +74,8 @@ enum UsageDecisionEngine {
         guard !available.isEmpty else {
             return UsageDecision(
                 kind: .setup,
-                title: "Connect a provider",
-                detail: "Sign in to Claude Code or Codex to get a live recommendation.",
+                title: AppLocalization.text("Connect a provider"),
+                detail: AppLocalization.text("Sign in to Claude Code or Codex to get a live recommendation."),
                 recommendedProvider: nil,
                 resetAt: nil,
                 confidence: .low,
@@ -92,8 +92,8 @@ enum UsageDecisionEngine {
         guard !fresh.isEmpty else {
             return UsageDecision(
                 kind: .refresh,
-                title: "Refresh usage first",
-                detail: "The connected provider data is stale or failed to refresh.",
+                title: AppLocalization.text("Refresh usage first"),
+                detail: AppLocalization.text("The connected provider data is stale or failed to refresh."),
                 recommendedProvider: currentProvider,
                 resetAt: nil,
                 confidence: .low,
@@ -137,12 +137,15 @@ enum UsageDecisionEngine {
             let count = data.creditsInfo?.resetCreditsApplicable ?? 0
             let expiration = data.creditsInfo?.nextResetCreditExpiration(after: now)
             let expirationDetail = expiration.map {
-                " It expires in \(DurationFormatting.compactReset($0.timeIntervalSince(now)))."
+                " " + AppLocalization.text("It expires in %@.", DurationFormatting.compactReset($0.timeIntervalSince(now)))
             } ?? ""
+            let resetMessage = count == 1
+                ? AppLocalization.text("%@ banked reset is ready to restore the Codex rate limit.", count.formatted())
+                : AppLocalization.text("%@ banked resets are ready to restore the Codex rate limit.", count.formatted())
             return UsageDecision(
                 kind: .useReset,
-                title: "Use a Codex full reset",
-                detail: "\(count) banked reset\(count == 1 ? " is" : "s are") ready to restore the Codex rate limit.\(expirationDetail)",
+                title: AppLocalization.text("Use a Codex full reset"),
+                detail: resetMessage + expirationDetail,
                 recommendedProvider: data.provider,
                 resetAt: nil,
                 confidence: confidence(quality: quality),
@@ -180,8 +183,12 @@ enum UsageDecisionEngine {
             let currentHeadroom = headroom(for: currentData)
             return UsageDecision(
                 kind: .switchProvider,
-                title: "Switch to \(best.provider.rawValue)",
-                detail: "\(Int(bestHeadroom.rounded()))% headroom there versus \(Int(currentHeadroom.rounded()))% on \(currentProvider.rawValue).",
+                title: AppLocalization.text("Switch to %@", best.provider.rawValue),
+                detail: AppLocalization.text(
+                    "%@ remaining with %@ · %@ with %@",
+                    NumberFormatting.formatPercentage(bestHeadroom), best.provider.rawValue,
+                    NumberFormatting.formatPercentage(currentHeadroom), currentProvider.rawValue
+                ),
                 recommendedProvider: best.provider,
                 resetAt: best.resetsAt,
                 confidence: baseConfidence,
@@ -202,11 +209,11 @@ enum UsageDecisionEngine {
 
             let reset = earliestFutureReset(in: fresh, now: now)
             let detail = reset == nil
-                ? "Every connected provider is close to its active limit."
-                : "The safest option is to resume after the next reset."
+                ? AppLocalization.text("Every connected provider is close to its active limit.")
+                : AppLocalization.text("The safest option is to resume after the next reset.")
             return UsageDecision(
                 kind: .wait,
-                title: "Wait for headroom",
+                title: AppLocalization.text("Wait for headroom"),
                 detail: detail,
                 recommendedProvider: best.provider,
                 resetAt: reset,
@@ -223,19 +230,19 @@ enum UsageDecisionEngine {
         let paceDetail: String
         switch bestPace {
         case .burningFast:
-            paceDetail = "You have room, but current burn is faster than the reset pace."
+            paceDetail = AppLocalization.text("Usage is ahead of the reset pace.")
         case .plentyLeft:
-            paceDetail = "Plenty left relative to the current reset pace."
+            paceDetail = AppLocalization.text("Usage is well within the current pace.")
         case .onPace:
-            paceDetail = "Current usage is on pace for the active window."
+            paceDetail = AppLocalization.text("Usage is on pace.")
         case .unavailable:
-            paceDetail = "Best available headroom across connected providers."
+            paceDetail = AppLocalization.text("Highest available headroom.")
         }
 
         return UsageDecision(
             kind: .run,
-            title: "Run on \(best.provider.rawValue)",
-            detail: "\(Int(bestHeadroom.rounded()))% headroom. \(paceDetail)",
+            title: AppLocalization.text("Run on %@", best.provider.rawValue),
+            detail: AppLocalization.text("%@ remaining · %@", NumberFormatting.formatPercentage(bestHeadroom), paceDetail),
             recommendedProvider: best.provider,
             resetAt: best.resetsAt,
             confidence: baseConfidence,
