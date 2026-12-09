@@ -444,6 +444,8 @@ final class UpdateService {
         let inheritedPaths = environment["PATH"]?.split(separator: ":").map(String.init) ?? []
         let paths = [homebrewBin, "/usr/bin", "/bin", "/usr/sbin", "/sbin"] + inheritedPaths
         environment["HOMEBREW_NO_AUTO_UPDATE"] = "1"
+        // Keep the running bundle available until the new version has acknowledged launch.
+        environment["HOMEBREW_NO_INSTALL_CLEANUP"] = "1"
         environment["PATH"] = paths.reduce(into: [String]()) { result, path in
             if !result.contains(path) { result.append(path) }
         }.joined(separator: ":")
