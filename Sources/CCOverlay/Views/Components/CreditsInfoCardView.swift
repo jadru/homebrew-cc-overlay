@@ -55,7 +55,7 @@ struct CreditsInfoCardView: View {
         VStack(spacing: 6) {
             infoRow(
                 label: "Credits",
-                value: creditsValue,
+                value: credits.balanceDisplay,
                 valueColor: credits.unlimited ? .green : .primary
             )
             if credits.resetCreditsAvailable > 0 {
@@ -71,13 +71,6 @@ struct CreditsInfoCardView: View {
                 valueColor: credits.extraUsageEnabled ? .green : .secondary
             )
         }
-    }
-
-    private var creditsValue: String {
-        if credits.unlimited { return "Unlimited" }
-        if let balance = credits.balance, balance != "0" { return "$\(balance)" }
-        if credits.hasCredits { return "Active" }
-        return "—"
     }
 
     private var resetCreditsValue: String {

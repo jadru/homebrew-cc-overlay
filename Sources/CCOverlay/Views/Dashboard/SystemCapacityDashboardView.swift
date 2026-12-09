@@ -57,7 +57,8 @@ private enum DashboardMetricDetail: String, Identifiable {
     }
 
     var accessibilityHint: String {
-        "Show \(title.lowercased()) details"
+        if self == .ai { return AppLocalization.text("Show AI usage details") }
+        return AppLocalization.text("Show %@ details", AppLocalization.text(title).lowercased())
     }
 }
 
@@ -71,31 +72,38 @@ struct SystemCapacityDashboardView: View {
     let onRefresh: () -> Void
 
     @State private var selectedMetricDetail: DashboardMetricDetail?
+    @State private var hoveredMetric: DashboardMetricDetail?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private var sample: SystemMetricsSample? { systemMetrics.currentSample }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            systemGrid
+        VStack(alignment: .leading, spacing: 12) {
+            VStack(alignment: .leading, spacing: 6) {
+                Text(AppLocalization.text("System metrics"))
+                    .font(.system(size: 11, weight: .semibold))
+                    .accessibilityAddTraits(.isHeader)
+                systemGrid
+            }
+            aiSummary
         }
         .onAppear { systemMetrics.setProcessMonitoringEnabled(true) }
         .onDisappear { systemMetrics.setProcessMonitoringEnabled(false) }
     }
 
     private var systemGrid: some View {
-        LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 7) {
+        LazyVGrid(columns: [GridItem(.flexible(), spacing: 4), GridItem(.flexible())], spacing: 2) {
             interactiveSystemCard(
                 .cpu,
                 title: "CPU",
                 value: sample?.cpuUsagePercentage.map(NumberFormatting.formatPercentage) ?? "—",
-                detail: "overall load",
+                detail: AppLocalization.text("overall load"),
                 icon: "cpu",
                 tint: cpuTint
             )
             interactiveSystemCard(
                 .ram,
-                title: "RAM",
+                title: AppLocalization.text("RAM"),
                 value: sample?.memory.usagePercentage.map(NumberFormatting.formatPercentage) ?? "—",
                 detail: ramDetail,
                 icon: "memorychip",
@@ -103,15 +111,15 @@ struct SystemCapacityDashboardView: View {
             )
             interactiveSystemCard(
                 .network,
-                title: "Network",
-                value: downloadRate,
-                detail: networkDetail,
+                title: AppLocalization.text("Network"),
+                value: "↓ \(downloadRate)",
+                detail: networkUpload,
                 icon: "arrow.up.arrow.down",
                 tint: .blue
             )
             interactiveSystemCard(
                 .ssd,
-                title: "SSD",
+                title: AppLocalization.text("SSD free space"),
                 value: ssdFreeSpace,
                 detail: ssdDetail,
                 icon: "internaldrive",
@@ -120,29 +128,28 @@ struct SystemCapacityDashboardView: View {
             if let battery = sample?.battery {
                 interactiveSystemCard(
                     .power,
-                    title: "Power",
+                    title: AppLocalization.text("Power"),
                     value: NumberFormatting.formatPercentage(battery.percentage),
-                    detail: battery.statusLabel,
+                    detail: AppLocalization.text(battery.statusLabel),
                     icon: battery.systemImage,
                     tint: .green
                 )
             }
             interactiveSystemCard(
                 .thermal,
-                title: "Thermal",
-                value: sample?.thermalState.label ?? "—",
-                detail: "system temperature",
+                title: AppLocalization.text("Thermal"),
+                value: sample.map { AppLocalization.text($0.thermalState.label) } ?? "—",
+                detail: AppLocalization.text("system temperature"),
                 icon: "thermometer.medium",
                 tint: thermalTint
             )
-            interactiveSystemCard(
-                .ai,
-                title: "AI",
-                value: aiValue,
-                detail: aiDetail,
-                icon: "wand.and.stars",
-                tint: aiTint
-            )
+        }
+        .padding(4)
+        .background(Color.primary.opacity(0.025), in: RoundedRectangle(cornerRadius: DesignTokens.CornerRadius.medium))
+        .overlay {
+            RoundedRectangle(cornerRadius: DesignTokens.CornerRadius.medium)
+                .strokeBorder(Color.dividerSubtle)
+                .allowsHitTesting(false)
         }
     }
 
@@ -157,10 +164,14 @@ struct SystemCapacityDashboardView: View {
         Button {
             selectedMetricDetail = selectedMetricDetail == metric ? nil : metric
         } label: {
-            systemCardContent(title, value, detail, icon, tint, isInteractive: true)
+            systemCardContent(title, value, detail, icon, tint)
+                .background(
+                    Color.primary.opacity(hoveredMetric == metric ? 0.07 : 0),
+                    in: RoundedRectangle(cornerRadius: DesignTokens.CornerRadius.small)
+                )
         }
         .buttonStyle(.plain)
-        .contentShape(Rectangle())
+        .onHover { hoveredMetric = $0 ? metric : hoveredMetric == metric ? nil : hoveredMetric }
         .help(metric.accessibilityHint)
         .accessibilityLabel(metric.accessibilityHint)
         .accessibilityValue(value)
@@ -174,28 +185,99 @@ struct SystemCapacityDashboardView: View {
         _ value: String,
         _ detail: String,
         _ icon: String,
-        _ tint: Color,
-        isInteractive: Bool = false
+        _ tint: Color
     ) -> some View {
-        HStack(spacing: 7) {
+        HStack(spacing: 8) {
             Image(systemName: icon)
-                .font(.system(size: 10, weight: .semibold))
+                .font(.system(size: 12, weight: .semibold))
                 .foregroundStyle(tint)
-                .frame(width: 14)
-            VStack(alignment: .leading, spacing: 1) {
-                Text(title).font(.system(size: 8, weight: .medium)).foregroundStyle(.tertiary)
-                Text(value).font(.system(size: 11, weight: .semibold, design: .rounded)).lineLimit(1)
-                Text(detail)
-                    .font(.system(size: 8))
+                .frame(width: 24, height: 24)
+                .background(tint.opacity(0.11), in: RoundedRectangle(cornerRadius: 6))
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title)
+                    .font(.system(size: 10, weight: .medium))
                     .foregroundStyle(.secondary)
                     .lineLimit(1)
-                    .minimumScaleFactor(0.75)
+                Text(value)
+                    .font(.system(size: 14, weight: .semibold))
+                    .monospacedDigit()
+                    .lineLimit(1)
+                Text(detail)
+                    .font(.system(size: 9))
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.8)
             }
             Spacer(minLength: 0)
-            if isInteractive {
+            Image(systemName: "chevron.right")
+                .font(.system(size: 8, weight: .semibold))
+                .foregroundStyle(.tertiary)
+        }
+        .padding(.horizontal, 8)
+        .padding(.vertical, 3)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .contentShape(Rectangle())
+    }
+
+    private var aiSummary: some View {
+        Button {
+            selectedMetricDetail = selectedMetricDetail == .ai ? nil : .ai
+        } label: {
+            HStack(spacing: 10) {
+                Text(AppLocalization.text("AI usage"))
+                    .font(.system(size: 11, weight: .semibold))
+                    .fixedSize()
+                ForEach(CLIProvider.productOrder) { provider in
+                    aiProviderSummary(provider)
+                }
                 Image(systemName: "chevron.right")
-                    .font(.system(size: 7, weight: .semibold))
-                    .foregroundStyle(.tertiary)
+                    .font(.system(size: 8, weight: .semibold))
+                    .foregroundStyle(.secondary)
+            }
+            .padding(10)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(
+                Color.primary.opacity(hoveredMetric == .ai ? 0.07 : 0.025),
+                in: RoundedRectangle(cornerRadius: DesignTokens.CornerRadius.medium)
+            )
+            .overlay {
+                RoundedRectangle(cornerRadius: DesignTokens.CornerRadius.medium)
+                    .strokeBorder(Color.dividerSubtle)
+                    .allowsHitTesting(false)
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .onHover { hoveredMetric = $0 ? .ai : hoveredMetric == .ai ? nil : hoveredMetric }
+        .help(DashboardMetricDetail.ai.accessibilityHint)
+        .accessibilityLabel(DashboardMetricDetail.ai.accessibilityHint)
+        .accessibilityValue(aiAccessibilityValue)
+        .popover(isPresented: detailBinding(for: .ai), arrowEdge: .bottom) {
+            aiUsageDetailPopover
+        }
+    }
+
+    private func aiProviderSummary(_ provider: CLIProvider) -> some View {
+        let value = OverlayUsagePresentation.compactValue(for: multiService.usageData(for: provider))
+        return VStack(alignment: .leading, spacing: 5) {
+            HStack(spacing: 5) {
+                ProviderIconView(provider: provider, size: 12)
+                Text(provider.rawValue)
+                    .font(.system(size: 10, weight: .medium))
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+                Spacer(minLength: 2)
+                Text(value?.displayText ?? "—")
+                    .font(.system(size: 15, weight: .semibold))
+                    .monospacedDigit()
+                    .lineLimit(1)
+            }
+            if case let .remainingPercentage(percentage) = value {
+                ProgressView(value: Double(percentage), total: 100)
+                    .progressViewStyle(.linear)
+                    .controlSize(.mini)
+                    .tint(Color.usageTint(for: Double(percentage)))
+                    .accessibilityHidden(true)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -205,7 +287,7 @@ struct SystemCapacityDashboardView: View {
         Binding(
             get: { selectedMetricDetail == metric },
             set: { isPresented in
-                if !isPresented { selectedMetricDetail = nil }
+                if !isPresented, selectedMetricDetail == metric { selectedMetricDetail = nil }
             }
         )
     }
@@ -237,7 +319,7 @@ struct SystemCapacityDashboardView: View {
         let processes = SystemMetricsService.sortedProcesses(systemMetrics.topProcesses, by: sort)
 
         return VStack(alignment: .leading, spacing: 12) {
-            Label("\(metric.title) details", systemImage: metric.systemImage)
+            Label(AppLocalization.text("%@ details", AppLocalization.text(metric.title)), systemImage: metric.systemImage)
                 .font(.system(size: 13, weight: .semibold))
 
             SystemMetricTrendChart(metric: metric, samples: systemMetrics.recentSamples)
@@ -252,19 +334,19 @@ struct SystemCapacityDashboardView: View {
 
     private var networkDetailPopover: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Label("Network details", systemImage: DashboardMetricDetail.network.systemImage)
+            Label(AppLocalization.text("Network details"), systemImage: DashboardMetricDetail.network.systemImage)
                 .font(.system(size: 13, weight: .semibold))
             DashboardDetailRow(
-                label: "Download",
+                label: AppLocalization.text("Download"),
                 value: NumberFormatting.formatRate(sample?.network.receivedBytesPerSecond),
                 tint: .blue
             )
             DashboardDetailRow(
-                label: "Upload",
+                label: AppLocalization.text("Upload"),
                 value: NumberFormatting.formatRate(sample?.network.sentBytesPerSecond),
                 tint: .blue
             )
-            Text("Rates use active non-loopback interfaces and update every two seconds.")
+            Text(AppLocalization.text("Rates use active non-loopback interfaces and update every two seconds."))
                 .font(.system(size: 9))
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
@@ -275,14 +357,14 @@ struct SystemCapacityDashboardView: View {
 
     private var ssdDetailPopover: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Label("SSD details", systemImage: DashboardMetricDetail.ssd.systemImage)
+            Label(AppLocalization.text("SSD details"), systemImage: DashboardMetricDetail.ssd.systemImage)
                 .font(.system(size: 13, weight: .semibold))
-            DashboardDetailRow(label: "Free space", value: ssdFreeSpace, tint: .indigo)
+            DashboardDetailRow(label: AppLocalization.text("Free space"), value: ssdFreeSpace, tint: .indigo)
             DashboardDetailRow(
-                label: "Total capacity",
+                label: AppLocalization.text("Total capacity"),
                 value: sample?.storage.totalBytes.map(NumberFormatting.formatBytes) ?? "—"
             )
-            Text("Free space on this Mac’s root volume.")
+            Text(AppLocalization.text("Free space on this Mac’s root volume."))
                 .font(.system(size: 9))
                 .foregroundStyle(.secondary)
 
@@ -299,14 +381,14 @@ struct SystemCapacityDashboardView: View {
             Divider()
             HStack(spacing: 6) {
                 ProgressView().controlSize(.mini)
-                Text("Reading Docker storage…")
+                Text(AppLocalization.text("Reading Docker storage…"))
                     .font(.system(size: 9))
                     .foregroundStyle(.secondary)
             }
         } else if let snapshot = dockerStorage.snapshot {
             Divider()
             VStack(alignment: .leading, spacing: 7) {
-                Label("Docker storage", systemImage: "shippingbox.fill")
+                Label(AppLocalization.text("Docker storage"), systemImage: "shippingbox.fill")
                     .font(.system(size: 10, weight: .semibold))
 
                 ForEach(snapshot.categories) { category in
@@ -318,7 +400,7 @@ struct SystemCapacityDashboardView: View {
                 }
 
                 if snapshot.volumeCount > 0 {
-                    Text("Largest volumes · \(snapshot.volumeCount) total")
+                    Text(AppLocalization.text("Largest volumes · %@ total", snapshot.volumeCount.formatted()))
                         .font(.system(size: 9, weight: .medium))
                         .foregroundStyle(.secondary)
 
@@ -340,17 +422,19 @@ struct SystemCapacityDashboardView: View {
 
     private var powerDetailPopover: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Label("Power details", systemImage: DashboardMetricDetail.power.systemImage)
+            Label(AppLocalization.text("Power details"), systemImage: DashboardMetricDetail.power.systemImage)
                 .font(.system(size: 13, weight: .semibold))
             if let battery = sample?.battery {
                 DashboardDetailRow(
-                    label: "Charge",
+                    label: AppLocalization.text("Charge"),
                     value: NumberFormatting.formatPercentage(battery.percentage),
                     tint: .green
                 )
-                DashboardDetailRow(label: "Status", value: battery.statusLabel, tint: .green)
+                DashboardDetailRow(
+                    label: AppLocalization.text("Status"), value: AppLocalization.text(battery.statusLabel), tint: .green
+                )
             } else {
-                Text("This Mac does not report a battery.")
+                Text(AppLocalization.text("This Mac does not report a battery."))
                     .font(.system(size: 10))
                     .foregroundStyle(.secondary)
             }
@@ -361,14 +445,14 @@ struct SystemCapacityDashboardView: View {
 
     private var thermalDetailPopover: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Label("Thermal details", systemImage: DashboardMetricDetail.thermal.systemImage)
+            Label(AppLocalization.text("Thermal details"), systemImage: DashboardMetricDetail.thermal.systemImage)
                 .font(.system(size: 13, weight: .semibold))
             DashboardDetailRow(
-                label: "System state",
-                value: sample?.thermalState.label ?? "—",
+                label: AppLocalization.text("System state"),
+                value: sample.map { AppLocalization.text($0.thermalState.label) } ?? "—",
                 tint: thermalTint
             )
-            Text("macOS reports system-wide thermal pressure rather than a hardware temperature.")
+            Text(AppLocalization.text("macOS reports system-wide thermal pressure rather than a hardware temperature."))
                 .font(.system(size: 9))
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
@@ -382,7 +466,7 @@ struct SystemCapacityDashboardView: View {
         VStack(alignment: .leading, spacing: 6) {
             HStack {
                 Spacer()
-                Button("Details", action: onOpenUsage)
+                Button(AppLocalization.text("Details"), action: onOpenUsage)
                     .controlSize(.mini)
                 Button(action: onRefresh) {
                     ZStack {
@@ -399,91 +483,45 @@ struct SystemCapacityDashboardView: View {
                 .controlSize(.mini)
                 .disabled(multiService.isLoading)
                 .accessibilityLabel(
-                    multiService.isLoading ? "Refreshing provider usage" : "Refresh provider usage")
-            }
-            if availableAIProviders.isEmpty {
-                Text(
-                    multiService.activeProviders.isEmpty
-                        ? "No provider detected" : "No provider usage available"
+                    AppLocalization.text(multiService.isLoading ? "Refreshing provider usage" : "Refresh provider usage")
                 )
-                .font(.system(size: 9))
-                .foregroundStyle(.secondary)
-            } else {
-                ForEach(availableAIProviders, id: \.self) { provider in
-                    let data = multiService.usageData(for: provider)
-                    VStack(alignment: .leading, spacing: 4) {
-                        HStack(spacing: 7) {
-                            ProviderIconView(provider: provider, size: 13)
-                            Text(provider.rawValue).font(.system(size: 9, weight: .medium))
-                            Spacer()
-                            Text("\(NumberFormatting.formatPercentage(data.remainingPercentage)) left")
-                                .font(.system(size: 10, weight: .semibold, design: .rounded))
-                                .foregroundStyle(Color.usageTint(for: data.remainingPercentage))
-                            if let reset = data.resetsAt {
-                                Text(Self.resetText(for: reset))
-                                    .font(.system(size: 8))
-                                    .foregroundStyle(.secondary)
-                            }
-                        }
-                        ProgressView(value: min(max(data.remainingPercentage / 100, 0), 1))
-                            .tint(Color.usageTint(for: data.remainingPercentage))
-                    }
-                }
-
-                AIUsageTrendChart(series: aiUsageHistory)
             }
+            AIUsageDetailsView(service: multiService)
         }
         .padding(12)
         .frame(width: 280, alignment: .leading)
-    }
-
-    private var aiUsageHistory: [AIUsageHistorySeries] {
-        availableAIProviders.map { provider in
-            return AIUsageHistorySeries(
-                provider: provider,
-                points: multiService.usageHistory(for: provider)
-            )
-        }
     }
 
     private var refreshFeedbackAnimation: Animation {
         reduceMotion ? DesignTokens.Animation.reducedFeedback : DesignTokens.Animation.popoverContent
     }
 
-    private var availableAIProviders: [CLIProvider] {
-        multiService.activeProviders.filter { multiService.usageData(for: $0).isAvailable }
-    }
-
-    private var aiUsageData: ProviderUsageData? {
-        guard let provider = multiService.criticalProvider else { return nil }
-        let data = multiService.usageData(for: provider)
-        return data.isAvailable ? data : nil
-    }
-
-    private var aiValue: String {
-        aiUsageData.map { NumberFormatting.formatPercentage($0.remainingPercentage) } ?? "—"
-    }
-
-    private var aiDetail: String {
-        aiUsageData.map { "\($0.provider.rawValue) left" } ?? "No provider"
-    }
-
-    private var aiTint: Color {
-        aiUsageData.map { Color.usageTint(for: $0.remainingPercentage) } ?? .secondary
+    private var aiAccessibilityValue: String {
+        CLIProvider.productOrder.map { provider in
+            let value = OverlayUsagePresentation.compactValue(for: multiService.usageData(for: provider))
+            switch value {
+            case let .remainingPercentage(percentage):
+                return AppLocalization.text("%@ %@ percent remaining", provider.rawValue, percentage.formatted())
+            case let .tokenCount(count):
+                return "\(provider.rawValue) \(AppLocalization.text("%@ tokens", count.formatted()))"
+            case nil:
+                return "\(provider.rawValue) \(AppLocalization.text("Unavailable"))"
+            }
+        }.joined(separator: ", ")
     }
 
     private var downloadRate: String {
         NumberFormatting.formatRate(sample?.network.receivedBytesPerSecond)
     }
 
-    private var networkDetail: String {
-        "↓\(NumberFormatting.formatRate(sample?.network.receivedBytesPerSecond)) · ↑\(NumberFormatting.formatRate(sample?.network.sentBytesPerSecond))"
+    private var networkUpload: String {
+        "↑ \(NumberFormatting.formatRate(sample?.network.sentBytesPerSecond))"
     }
 
     private var ramDetail: String {
-        guard let memory = sample?.memory else { return "reading" }
-        let swap = memory.swapUsedBytes.map { " · swap \(NumberFormatting.formatBytes($0))" } ?? ""
-        return "pressure \(memory.pressure.label.lowercased())\(swap)"
+        guard let memory = sample?.memory else { return AppLocalization.text("reading") }
+        let swap = memory.swapUsedBytes.map { AppLocalization.text(" · swap %@", NumberFormatting.formatBytes($0)) } ?? ""
+        return AppLocalization.text("pressure %@%@", AppLocalization.text(memory.pressure.label).lowercased(), swap)
     }
 
     private var ssdFreeSpace: String {
@@ -491,8 +529,8 @@ struct SystemCapacityDashboardView: View {
     }
 
     private var ssdDetail: String {
-        guard let total = sample?.storage.totalBytes else { return "root volume free space" }
-        return "of \(NumberFormatting.formatBytes(total)) total"
+        guard let total = sample?.storage.totalBytes else { return AppLocalization.text("root volume free space") }
+        return AppLocalization.text("of %@ total", NumberFormatting.formatBytes(total))
     }
 
     private var cpuTint: Color {
@@ -519,12 +557,6 @@ struct SystemCapacityDashboardView: View {
         }
     }
 
-    private static func resetText(for date: Date) -> String {
-        let formatter = DateFormatter()
-        formatter.locale = Locale(identifier: "en_US_POSIX")
-        formatter.dateFormat = "MMM d"
-        return "resets \(formatter.string(from: date))"
-    }
 }
 
 private struct SystemMetricTrendChart: View {
@@ -545,10 +577,10 @@ private struct SystemMetricTrendChart: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
             HStack {
-                Label("Last 60 minutes", systemImage: "chart.xyaxis.line")
+                Label(AppLocalization.text("Last 60 minutes"), systemImage: "chart.xyaxis.line")
                     .font(.system(size: 10, weight: .semibold))
                 Spacer()
-                Text(metric.title)
+                Text(AppLocalization.text(metric.title))
                     .font(.system(size: 8))
                     .foregroundStyle(.secondary)
             }
@@ -560,7 +592,7 @@ private struct SystemMetricTrendChart: View {
                                 metric.trendTint,
                                 style: StrokeStyle(lineWidth: 1.4, lineCap: .round, lineJoin: .round))
                     } else {
-                        Text("Collecting history…")
+                        Text(AppLocalization.text("Collecting history…"))
                             .font(.system(size: 8))
                             .foregroundStyle(.secondary)
                     }
@@ -606,11 +638,11 @@ private struct SystemTopProcessesList: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
-            Label("Top 3 \(sort.label) processes", systemImage: "list.number")
+            Label(AppLocalization.text("Top 3 %@ processes", AppLocalization.text(sort.label)), systemImage: "list.number")
                 .font(.system(size: 10, weight: .semibold))
 
             if processes.isEmpty {
-                Text("Reading accessible processes…")
+                Text(AppLocalization.text("Reading accessible processes…"))
                     .font(.system(size: 9))
                     .foregroundStyle(.secondary)
             } else {

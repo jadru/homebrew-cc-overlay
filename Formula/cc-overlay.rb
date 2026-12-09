@@ -29,7 +29,11 @@ class CcOverlay < Formula
   test do
     assert_predicate bin/"cc-overlay", :executable?
     assert_predicate prefix/"CC-Overlay.app/Contents/Info.plist", :exist?
-    assert_predicate prefix/"CC-Overlay.app/Contents/Resources/CC-Overlay_CCOverlay.bundle/ProviderIcons/claude-code.svg", :exist?
-    assert_predicate prefix/"CC-Overlay.app/Contents/Resources/CC-Overlay_CCOverlay.bundle/ProviderIcons/codex.svg", :exist?
+    bundle = prefix/"CC-Overlay.app/Contents/Resources/CC-Overlay_CCOverlay.bundle"
+    resources = bundle/"Contents/Resources"
+    resources = bundle unless resources.directory?
+    %w[ProviderIcons/claude-code.svg ProviderIcons/codex.svg].each do |resource|
+      assert_predicate resources/resource, :exist?
+    end
   end
 end

@@ -13,7 +13,9 @@ struct SystemReadiness: Equatable, Sendable {
     let status: Status
     let reasons: [String]
 
-    static let unavailable = SystemReadiness(status: .unavailable, reasons: ["System status is unavailable."])
+    static let unavailable = SystemReadiness(
+        status: .unavailable, reasons: [AppLocalization.text("System status is unavailable.")]
+    )
     static let ready = SystemReadiness(status: .ready, reasons: [])
 }
 
@@ -50,10 +52,10 @@ enum CapacityDecisionEngine {
 
         var blockingReasons: [String] = []
         if sample.memory.pressure == .critical {
-            blockingReasons.append("Memory pressure is critical.")
+            blockingReasons.append(AppLocalization.text("Memory pressure is critical."))
         }
         if sample.thermalState == .critical {
-            blockingReasons.append("Mac thermal state is critical.")
+            blockingReasons.append(AppLocalization.text("Mac thermal state is critical."))
         }
         if !blockingReasons.isEmpty {
             return SystemReadiness(status: .blocked, reasons: blockingReasons)
@@ -61,20 +63,20 @@ enum CapacityDecisionEngine {
 
         var cautions: [String] = []
         if sample.memory.pressure == .warning {
-            cautions.append("Memory pressure is elevated.")
+            cautions.append(AppLocalization.text("Memory pressure is elevated."))
         }
         if sample.thermalState == .serious {
-            cautions.append("Mac thermal state is serious.")
+            cautions.append(AppLocalization.text("Mac thermal state is serious."))
         }
         if let cpu = sample.cpuUsagePercentage, cpu >= 90 {
-            cautions.append("CPU use is at \(Int(cpu.rounded()))%.")
+            cautions.append(AppLocalization.text("CPU use is at %@.", NumberFormatting.formatPercentage(cpu)))
         }
         if let memory = sample.memory.usagePercentage, memory >= 90 {
-            cautions.append("Memory use is at \(Int(memory.rounded()))%.")
+            cautions.append(AppLocalization.text("Memory use is at %@.", NumberFormatting.formatPercentage(memory)))
         }
         if let availableBytes = sample.storage.availableBytes,
            availableBytes < lowStorageThresholdBytes {
-            cautions.append("Free storage is below 10 GiB.")
+            cautions.append(AppLocalization.text("Free storage is below 10 GiB."))
         }
         return cautions.isEmpty
             ? .ready
@@ -90,8 +92,8 @@ enum CapacityDecisionEngine {
         if readiness.status == .blocked {
             return CapacityDecision(
                 kind: .waitForMac,
-                title: "Wait for Mac",
-                detail: "Let the Mac recover before starting another intensive run.",
+                title: AppLocalization.text("Wait for Mac"),
+                detail: AppLocalization.text("Let the Mac recover before starting another intensive run."),
                 recommendedProvider: providerDecision.recommendedProvider,
                 nextSafeAt: nil,
                 confidence: providerDecision.confidence,
@@ -141,7 +143,7 @@ enum CapacityDecisionEngine {
             if readiness.status == .caution {
                 return CapacityDecision(
                     kind: .runWithCaution,
-                    title: "Run with caution",
+                    title: AppLocalization.text("Run with caution"),
                     detail: providerDecision.detail,
                     recommendedProvider: providerDecision.recommendedProvider,
                     nextSafeAt: now,

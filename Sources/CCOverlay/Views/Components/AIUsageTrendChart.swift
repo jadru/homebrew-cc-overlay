@@ -1,4 +1,3 @@
-import Charts
 import SwiftUI
 
 struct AIUsageHistorySeries: Identifiable {
@@ -26,7 +25,7 @@ struct AIUsageTrendChart: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
             HStack(spacing: 8) {
-                Label("7-day AI headroom", systemImage: "chart.xyaxis.line")
+                Label(AppLocalization.text("7-day AI headroom"), systemImage: "chart.xyaxis.line")
                     .font(.system(size: 9, weight: .semibold))
                     .foregroundStyle(.secondary)
                 Spacer()
@@ -34,32 +33,45 @@ struct AIUsageTrendChart: View {
             }
 
             if hasEnoughHistory {
-                Chart {
-                    ForEach(series) { item in
-                        ForEach(item.points) { point in
-                            LineMark(
-                                x: .value("Time", point.timestamp),
-                                y: .value("Headroom", point.remainingPercentage)
-                            )
-                            .interpolationMethod(.catmullRom)
-                            .foregroundStyle(item.tint)
-                        }
-                    }
-                }
-                .chartYScale(domain: 0...100)
-                .chartXAxis(.hidden)
-                .chartYAxis(.hidden)
-                .frame(height: 48)
-                .accessibilityLabel("Seven day AI headroom history")
-                .accessibilityValue(accessibilitySummary)
+                trendPlot
+                    .frame(height: 48)
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel(AppLocalization.text("Seven day AI headroom history"))
+                    .accessibilityValue(accessibilitySummary)
             } else {
-                Text("Keep CC-Overlay running to build a private local AI trend.")
+                Text(AppLocalization.text("Keep CC-Overlay running to build a private local AI trend."))
                     .font(.system(size: 8))
                     .foregroundStyle(.tertiary)
                     .frame(height: 48, alignment: .center)
             }
         }
         .padding(.top, 2)
+    }
+
+    private var trendPlot: some View {
+        let timestamps = series.flatMap { $0.points.map(\.timestamp) }
+        let start = timestamps.min() ?? .distantPast
+        let seconds = max(timestamps.max()?.timeIntervalSince(start) ?? 0, 1)
+
+        return GeometryReader { geometry in
+            ZStack {
+                ForEach(series) { item in
+                    Path { path in
+                        let points = item.points.sorted { $0.timestamp < $1.timestamp }
+                        for (index, point) in points.enumerated() {
+                            let x = point.timestamp.timeIntervalSince(start) / seconds * geometry.size.width
+                            let headroom = min(max(point.remainingPercentage, 0), 100)
+                            let y = (1 - headroom / 100) * geometry.size.height
+                            let position = CGPoint(x: x, y: y)
+                            if index == 0 { path.move(to: position) }
+                            else { path.addLine(to: position) }
+                        }
+                    }
+                    .stroke(item.tint, style: StrokeStyle(lineWidth: 1.5, lineCap: .round, lineJoin: .round))
+                }
+            }
+        }
+        .padding(1)
     }
 
     @ViewBuilder
@@ -81,7 +93,8 @@ struct AIUsageTrendChart: View {
     private var accessibilitySummary: String {
         series.compactMap { item in
             guard let latest = item.points.last else { return nil }
-            return "\(item.provider.rawValue) \(Int(latest.remainingPercentage.rounded())) percent remaining"
+            let remaining = Int(latest.remainingPercentage.rounded()).formatted()
+            return AppLocalization.text("%@ %@ percent remaining", item.provider.rawValue, remaining)
         }
         .joined(separator: ", ")
     }

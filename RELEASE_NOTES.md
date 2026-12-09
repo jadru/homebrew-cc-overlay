@@ -1,3 +1,17 @@
+# v1.2.0
+
+## Menu bar controls and clearer AI limits
+
+> [한국어](RELEASE_NOTES_KO.md)
+
+- Open the dashboard or Settings, toggle the overlay, and quit from the menu bar.
+- Compare Codex and Claude Code in the dashboard. Each summary uses the tighter reported 5-hour or weekly limit.
+- See Codex account profiles, lifetime tokens when reported, and remaining credits in AI details. Hover over compact token counts for exact values.
+- Read the overlay, system dashboard, and recommendation in Korean when Korean is preferred.
+- Monitor Claude transcripts without exhausting open file descriptors. The AI history chart uses a simpler rendering path and compact values stay on one line.
+
+---
+
 # v1.1.1
 
 ## Reliable Dashboard Settings

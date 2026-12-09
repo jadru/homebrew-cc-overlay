@@ -34,7 +34,7 @@ final class CapacityDecisionEngineTests: XCTestCase {
 
         XCTAssertEqual(decision.kind, .runWithCaution)
         XCTAssertEqual(decision.nextSafeAt, now)
-        XCTAssertTrue(decision.reasons.contains { $0.contains("storage") })
+        XCTAssertTrue(decision.reasons.contains(AppLocalization.text("Free storage is below 10 GiB.")))
     }
 
     func testWaitUsesProviderResetAsNextSafeTime() {

@@ -43,16 +43,18 @@ Network and battery remain visible context in this release; they do not block a 
 
 ### Floating overlay
 
-- **System signals:** CPU, RAM, network transfer rate, free SSD space, and the most constrained locally available AI provider.
+- **System signals:** CPU, RAM, network transfer rate, free SSD space, and the tighter reported 5-hour or weekly limit for each AI provider.
 - **Three persistent layouts:** Choose **Horizontal**, **Vertical**, or **Two columns** from the overlay's right-click **Layout** menu or from **Settings → Overlay**. The chosen layout is restored after restart.
 - **Focused details:** Click CPU, RAM, network, SSD, or AI usage for a compact detail popover. The AI popover includes the same 48-point-high, seven-day multi-provider headroom chart used by the dashboard. Until history exists, it keeps the chart area and explains how local history is built.
-- **Dashboard:** Use the trailing grid button for the Next action card, 60-minute CPU and memory trends, storage, battery when present, thermal state, and accessible top processes.
+- **Dashboard:** See the recommendation, system metrics, and both providers' remaining capacity side by side. Open individual metrics for trends or top processes and AI usage for window limits, tokens, and Codex credits.
 
 The overlay stays within the current display while you drag it, works over full-screen apps, and can pass pointer input through to the app below when **Click-through** is enabled.
 
 ### Provider and project insight
 
 Open the dashboard's usage details to compare the current provider windows with seven days of private local headroom history. The Project activity section groups the last 24 hours by project, shows the top three first, and can expand to the complete local list.
+
+Codex account details show lifetime tokens when available and can show multiple saved `CODEX_HOME` accounts. Token counts use compact units with exact values on hover.
 
 | Provider | Local insight | Cost semantics |
 |---|---|---|
@@ -87,6 +89,7 @@ brew uninstall cc-overlay
 ## Use it day to day
 
 - Press `Cmd+Shift+A` to toggle the overlay.
+- Use the menu bar gauge to show or hide the overlay, open the dashboard or Settings, or quit.
 - Right-click the overlay to open the dashboard, switch layouts, hide the overlay, or quit.
 - Use **Settings → Overlay** to confirm the saved layout, choose whether the overlay appears in every app or only recognised developer tools, and enable click-through.
 - Click the dashboard's gear button to open Settings directly.

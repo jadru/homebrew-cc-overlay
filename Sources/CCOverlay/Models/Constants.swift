@@ -153,13 +153,14 @@ enum AppConstants {
     static let updateCheckInterval: TimeInterval = 86400 // 24h
 
     static let claudeProjectsPath: String = {
-        let home = FileManager.default.homeDirectoryForCurrentUser.path
-        return "\(home)/.claude/projects"
+        let directory = ProcessInfo.processInfo.environment["CLAUDE_CONFIG_DIR"]
+            ?? FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".claude").path
+        return URL(fileURLWithPath: directory).appendingPathComponent("projects").path
     }()
 
     static let codexConfigPath: String = {
-        let home = FileManager.default.homeDirectoryForCurrentUser.path
-        return "\(home)/.codex"
+        ProcessInfo.processInfo.environment["CODEX_HOME"]
+            ?? FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".codex").path
     }()
 
     static let defaultRefreshInterval: TimeInterval = 60

@@ -3,6 +3,24 @@ import XCTest
 @testable import CCOverlay
 
 final class ClaudeSessionScannerTests: XCTestCase {
+    func testNonFileTranscriptDoesNotHideOtherSessions() throws {
+        let root = FileManager.default.temporaryDirectory
+            .appendingPathComponent("cc-overlay-scanner-\(UUID().uuidString)", isDirectory: true)
+        let project = root.appendingPathComponent("project", isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+        try FileManager.default.createDirectory(
+            at: project.appendingPathComponent("rotated.jsonl"),
+            withIntermediateDirectories: true
+        )
+        try Data(assistantLine(inputTokens: 25).utf8)
+            .write(to: project.appendingPathComponent("session.jsonl"))
+
+        let result = try ClaudeSessionScanner.scan(projectsPath: root.path, previousStates: [:])
+
+        XCTAssertEqual(result.entries.map(\.inputTokens), [25])
+        XCTAssertEqual(result.fileStates.count, 1)
+    }
+
     func testAppendedTranscriptReadsOnlyNewRecords() throws {
         let root = FileManager.default.temporaryDirectory
             .appendingPathComponent("cc-overlay-scanner-\(UUID().uuidString)", isDirectory: true)

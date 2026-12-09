@@ -112,7 +112,7 @@ final class UsageDecisionEngineTests: XCTestCase {
 
         XCTAssertEqual(decision.kind, .useReset)
         XCTAssertEqual(decision.recommendedProvider, .codex)
-        XCTAssertTrue(decision.detail.contains("1 banked reset"))
+        XCTAssertEqual(decision.detail, AppLocalization.text("%@ banked reset is ready to restore the Codex rate limit.", "1"))
     }
 
     func testConservePolicyPreservesFinalBankedReset() {
@@ -154,7 +154,7 @@ final class UsageDecisionEngineTests: XCTestCase {
         )
 
         XCTAssertEqual(decision.kind, .useReset)
-        XCTAssertTrue(decision.detail.contains("expires in"))
+        XCTAssertTrue(decision.detail.contains(AppLocalization.text("It expires in %@.", "6h 00m")))
     }
 
     func testExpiredResetIsNotRecommended() {

@@ -69,6 +69,7 @@ struct ProjectUsageCardView: View {
                     .font(.system(size: 11, weight: .semibold, design: .rounded))
                     .foregroundStyle(.secondary)
                     .contentTransition(.numericText())
+                    .help(project.tokenUsage.totalTokens.formatted())
                     .accessibilityLabel("\(NumberFormatting.formatTokenCount(project.tokenUsage.totalTokens)) tokens")
             }
 

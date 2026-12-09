@@ -4,7 +4,9 @@ enum NumberFormatting {
     /// Format a token count into a human-readable string.
     /// Examples: 1234 → "1.2K", 1_500_000 → "1.5M", 500 → "500"
     static func formatTokenCount(_ count: Int) -> String {
-        if count >= 1_000_000_000 {
+        if count >= 1_000_000_000_000 {
+            return String(format: "%.1fT", Double(count) / 1_000_000_000_000)
+        } else if count >= 1_000_000_000 {
             return String(format: "%.1fB", Double(count) / 1_000_000_000)
         } else if count >= 1_000_000 {
             return String(format: "%.1fM", Double(count) / 1_000_000)

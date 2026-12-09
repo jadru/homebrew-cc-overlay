@@ -25,6 +25,7 @@ struct ProviderUsageData: Sendable {
     let tokenBreakdown: TokenBreakdownData?
     /// A provider-level token total when a full input/output breakdown is unavailable.
     let tokenCount: Int?
+    let tokenCountLabel: String?
 
     // Enterprise quota (Claude-specific, nil for Codex)
     let enterpriseQuota: EnterpriseQuota?
@@ -55,6 +56,7 @@ struct ProviderUsageData: Sendable {
         estimatedCost: CostSummary? = nil,
         tokenBreakdown: TokenBreakdownData? = nil,
         tokenCount: Int? = nil,
+        tokenCountLabel: String? = nil,
         enterpriseQuota: EnterpriseQuota? = nil,
         creditsInfo: CreditsDisplayInfo? = nil,
         detailedRateWindows: [DetailedRateWindow]? = nil,
@@ -76,6 +78,7 @@ struct ProviderUsageData: Sendable {
         self.estimatedCost = estimatedCost
         self.tokenBreakdown = tokenBreakdown
         self.tokenCount = tokenCount.map { max($0, 0) }
+        self.tokenCountLabel = tokenCountLabel
         self.enterpriseQuota = enterpriseQuota
         self.creditsInfo = creditsInfo
         self.detailedRateWindows = detailedRateWindows
@@ -146,6 +149,17 @@ struct CreditsDisplayInfo: Sendable {
     let resetCreditsAvailable: Int
     let resetCreditsApplicable: Int
     let resetCreditExpirations: [Date]
+
+    var balanceDisplay: String {
+        if unlimited { return "Unlimited" }
+        let locale = Locale(identifier: "en_US_POSIX")
+        guard let balance, let amount = Decimal(string: balance, locale: locale), !amount.isNaN
+        else { return "Unavailable" }
+        if abs(amount) < 1 { return "0" }
+        return amount.formatted(
+            .number.locale(locale).grouping(.never).rounded(rule: .towardZero).precision(.fractionLength(0))
+        )
+    }
 
     init(
         planType: String,

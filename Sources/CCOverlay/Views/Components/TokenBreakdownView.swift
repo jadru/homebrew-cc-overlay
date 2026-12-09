@@ -30,6 +30,7 @@ struct TokenBreakdownView: View {
                     Text(NumberFormatting.formatTokenCount(usage.rawTokens))
                         .font(.system(.caption, design: .monospaced).weight(.medium))
                         .contentTransition(.numericText())
+                        .help(usage.rawTokens.formatted())
                 }
 
                 GridRow {
@@ -71,6 +72,7 @@ struct TokenBreakdownView: View {
                 .foregroundStyle(.secondary)
                 .contentTransition(.numericText())
                 .animation(DesignTokens.Animation.reveal, value: count)
+                .help(count.formatted())
         }
     }
 }
