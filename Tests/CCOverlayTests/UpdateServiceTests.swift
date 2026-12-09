@@ -145,6 +145,17 @@ final class UpdateServiceTests: XCTestCase {
         XCTAssertEqual(result.output, "update-ok")
     }
 
+    func testHomebrewUpdateDoesNotCleanUpTheRunningBundle() throws {
+        let result = try UpdateService.runCommand(
+            executablePath: "/usr/bin/printenv",
+            arguments: ["HOMEBREW_NO_INSTALL_CLEANUP"],
+            timeout: 2
+        )
+
+        XCTAssertEqual(result.terminationStatus, 0)
+        XCTAssertEqual(result.output.trimmingCharacters(in: .whitespacesAndNewlines), "1")
+    }
+
     func testUpdateLaunchHandoffParsesOnlyUUIDTokens() {
         let token = UUID().uuidString
 

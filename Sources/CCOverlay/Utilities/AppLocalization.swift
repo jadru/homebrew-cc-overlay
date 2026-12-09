@@ -3,9 +3,9 @@ import Foundation
 enum AppLocalization {
     private static let preferredBundle = bundle(for: Locale.preferredLanguages)
 
-    static func bundle(for preferredLanguages: [String]) -> Bundle? {
+    static func bundle(for preferredLanguages: [String], resources: Bundle? = AppResources.bundle) -> Bundle? {
         let language = Bundle.preferredLocalizations(from: ["en", "ko"], forPreferences: preferredLanguages).first
-        guard language == "ko", let url = Bundle.module.url(forResource: language, withExtension: "lproj")
+        guard language == "ko", let url = resources?.url(forResource: language, withExtension: "lproj")
         else { return nil }
         return Bundle(url: url)
     }

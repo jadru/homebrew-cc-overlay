@@ -1,3 +1,12 @@
+# v1.2.1
+
+> [한국어](RELEASE_NOTES_KO.md)
+
+- Fix a startup crash in the Homebrew app when macOS prefers Korean by loading translations from the installed app bundle.
+- Keep the running Homebrew app bundle available until the updated app is ready to take over.
+
+---
+
 # v1.2.0
 
 ## Menu bar controls and clearer AI limits
