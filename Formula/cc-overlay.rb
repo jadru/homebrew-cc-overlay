@@ -1,8 +1,8 @@
 class CcOverlay < Formula
   desc "Claude Code & Codex CLI usage overlay for macOS menu bar"
   homepage "https://github.com/jadru/homebrew-cc-overlay"
-  url "https://github.com/jadru/homebrew-cc-overlay/releases/download/v1.1.1/CC-Overlay-v1.1.1-macos.zip"
-  sha256 "d3942d74d74a65e64d50efc0a6819fe484623c853a0fcee5b5a3a86b7542f8cd"
+  url "https://github.com/jadru/homebrew-cc-overlay/releases/download/v1.2.0/CC-Overlay-v1.2.0-macos.zip"
+  sha256 "fe7f36f037ebb2180d2f58630b689b96221b8ef797d859a969d7c736b9e35a5d"
   license "MIT"
 
   depends_on :macos => :sequoia
