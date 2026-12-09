@@ -54,7 +54,7 @@ struct CapacityActionCardView: View {
                 .padding(.top, 2)
             }
         }
-        .padding(12)
+        .padding(10)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(tint.opacity(0.06), in: RoundedRectangle(cornerRadius: DesignTokens.CornerRadius.medium))
         .overlay {

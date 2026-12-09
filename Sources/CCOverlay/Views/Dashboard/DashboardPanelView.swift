@@ -94,14 +94,14 @@ struct DashboardPanelView: View {
 
     @ViewBuilder
     private var contentArea: some View {
-        VStack(spacing: 10) {
+        VStack(spacing: DesignTokens.Spacing.small) {
             panelContent
 
             UpdateBannerView(updateService: updateService)
             footerSection
         }
         .padding(.horizontal, DesignTokens.Spacing.large)
-        .padding(.vertical, 10)
+        .padding(.vertical, DesignTokens.Spacing.small)
         .frame(maxWidth: .infinity, alignment: .leading)
         .sheet(item: $activeSheet, content: detailSheet)
     }
